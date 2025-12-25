@@ -1,0 +1,47 @@
+{
+  "test_date": "2025-12-24T22:46:57.043784",
+  "server_path": "src/server.py",
+  "tests": {
+    "server_startup": {
+      "status": "passed",
+      "tools_found": "10",
+      "output": "10\n",
+      "error": ""
+    },
+    "gene_lookup": {
+      "status": "passed",
+      "test_cases": {
+        "ensembl_id": true,
+        "symbol_search": true
+      }
+    },
+    "sequence_retrieval": {
+      "status": "passed",
+      "output": "SUCCESS\n",
+      "error": ""
+    },
+    "variant_annotation": {
+      "status": "passed",
+      "output": "SUCCESS\n",
+      "error": ""
+    },
+    "batch_analysis": {
+      "status": "passed",
+      "output": "SUCCESS\n",
+      "error": ""
+    },
+    "job_management": {
+      "status": "passed",
+      "output": "SUCCESS\n",
+      "error": ""
+    }
+  },
+  "issues": [],
+  "summary": {
+    "total_tests": 6,
+    "passed": 6,
+    "failed": 0,
+    "pass_rate": "100.0%",
+    "ready_for_production": true
+  }
+}

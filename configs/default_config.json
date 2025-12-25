@@ -1,0 +1,32 @@
+{
+  "_description": "Default configuration for all Ensembl MCP scripts",
+  "_purpose": "Shared configuration values across all scripts",
+
+  "api": {
+    "base_url": "https://rest.ensembl.org",
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "timeout": 30
+  },
+
+  "defaults": {
+    "species": "homo_sapiens",
+    "format": "json"
+  },
+
+  "rate_limiting": {
+    "request_delay": 0.1,
+    "max_retries": 3,
+    "backoff_factor": 1.5
+  },
+
+  "output": {
+    "format": "json",
+    "indent": 2,
+    "include_metadata": true
+  },
+
+  "logging": {
+    "level": "INFO",
+    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  }
+}

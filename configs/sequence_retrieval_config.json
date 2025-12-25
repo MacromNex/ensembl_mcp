@@ -1,0 +1,30 @@
+{
+  "_description": "Configuration for sequence retrieval script",
+  "_source": "Extracted from examples/use_case_2_sequence_retrieval.py",
+
+  "api": {
+    "base_url": "https://rest.ensembl.org",
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "timeout": 30
+  },
+
+  "defaults": {
+    "species": "homo_sapiens",
+    "format": "fasta",
+    "genetic_code": 1
+  },
+
+  "limits": {
+    "max_batch_size": 50
+  },
+
+  "translation": {
+    "valid_bases": ["A", "T", "C", "G", "N"],
+    "genetic_code": 1
+  },
+
+  "output": {
+    "format": "fasta",
+    "include_metadata": true
+  }
+}

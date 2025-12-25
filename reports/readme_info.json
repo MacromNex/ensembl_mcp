@@ -1,0 +1,179 @@
+{
+  "project_name": "Ensembl-MCP-Server",
+  "description": "Genomics data analysis and retrieval MCP server providing comprehensive access to Ensembl REST API capabilities for gene lookup, sequence retrieval, variant annotation, and batch processing",
+  "version": "1.0.0",
+  "last_updated": "2024-12-24",
+  "tools": [
+    {
+      "name": "lookup_gene",
+      "type": "sync",
+      "description": "Gene information lookup/search by symbol or Ensembl ID",
+      "runtime": "~2-5 sec",
+      "example_prompt": "Use lookup_gene with gene_id \"BRCA1\" and expand True"
+    },
+    {
+      "name": "retrieve_sequence",
+      "type": "sync",
+      "description": "DNA sequence retrieval/translation from genomic regions",
+      "runtime": "~5-30 sec",
+      "example_prompt": "Use retrieve_sequence with region \"chr17:43044295-43125364\" and format_type \"fasta\""
+    },
+    {
+      "name": "annotate_variant",
+      "type": "sync",
+      "description": "Variant annotation and effect prediction",
+      "runtime": "~5-30 sec",
+      "example_prompt": "Use annotate_variant with variant_id \"rs2234693\" and consequences True"
+    },
+    {
+      "name": "analyze_batch",
+      "type": "sync",
+      "description": "Small-scale batch analysis",
+      "runtime": "~1-5 min",
+      "example_prompt": "Use analyze_batch with gene_list \"BRCA1,BRCA2,TP53\" and comprehensive True"
+    },
+    {
+      "name": "submit_batch_analysis",
+      "type": "submit",
+      "description": "Large-scale batch analysis for background processing",
+      "runtime": ">5 min",
+      "example_prompt": "Submit batch analysis for @examples/data/example_genes.txt with comprehensive True"
+    },
+    {
+      "name": "get_job_status",
+      "type": "job_management",
+      "description": "Check job progress and status",
+      "example_prompt": "Check status of job <job_id>"
+    },
+    {
+      "name": "get_job_result",
+      "type": "job_management",
+      "description": "Get results when completed",
+      "example_prompt": "Get results for job <job_id>"
+    },
+    {
+      "name": "get_job_log",
+      "type": "job_management",
+      "description": "View execution logs",
+      "example_prompt": "View logs for job <job_id>"
+    },
+    {
+      "name": "cancel_job",
+      "type": "job_management",
+      "description": "Cancel running job",
+      "example_prompt": "Cancel job <job_id>"
+    },
+    {
+      "name": "list_jobs",
+      "type": "job_management",
+      "description": "List all jobs with optional filtering",
+      "example_prompt": "List all jobs"
+    }
+  ],
+  "scripts": [
+    {
+      "name": "gene_lookup.py",
+      "description": "Look up detailed gene information by Ensembl ID or symbol",
+      "example_command": "python scripts/gene_lookup.py --gene BRCA1 --expand --output results/brca1_info.json"
+    },
+    {
+      "name": "sequence_retrieval.py",
+      "description": "Retrieve DNA sequences and translate to proteins",
+      "example_command": "python scripts/sequence_retrieval.py --region \"chr17:43044295-43125364\" --format fasta --output results/brca1_sequence.fasta"
+    },
+    {
+      "name": "variant_annotation.py",
+      "description": "Annotate genetic variants with effect predictions",
+      "example_command": "python scripts/variant_annotation.py --analyze rs2234693 --consequences --output results/variant_analysis.json"
+    },
+    {
+      "name": "batch_analysis.py",
+      "description": "Batch analysis and high-throughput processing",
+      "example_command": "python scripts/batch_analysis.py --genes examples/data/example_genes.txt --comprehensive --output results/batch_analysis.json"
+    }
+  ],
+  "demo_data": [
+    {
+      "file": "example_genes.txt",
+      "description": "28 human genes including BRCA1, BRCA2, TP53, EGFR, MYC, KRAS",
+      "used_by": ["lookup_gene", "batch_analysis", "submit_batch_analysis"]
+    },
+    {
+      "file": "example_variants.txt",
+      "description": "15 clinically relevant variants (rs numbers) including rs2234693, rs4773857",
+      "used_by": ["annotate_variant"]
+    },
+    {
+      "file": "genomic_regions.txt",
+      "description": "10 genomic regions including BRCA1/BRCA2 loci",
+      "used_by": ["retrieve_sequence"]
+    },
+    {
+      "file": "sample_genes.txt",
+      "description": "Alternative gene list for testing",
+      "used_by": ["batch_analysis"]
+    }
+  ],
+  "configs": [
+    {
+      "file": "gene_lookup_config.json",
+      "description": "Gene lookup API settings",
+      "parameters": ["base_url", "timeout", "species", "user_agent", "max_search_limit"]
+    },
+    {
+      "file": "sequence_retrieval_config.json",
+      "description": "Sequence retrieval settings",
+      "parameters": ["default_format", "genetic_code", "api_settings"]
+    },
+    {
+      "file": "variant_annotation_config.json",
+      "description": "Variant analysis parameters",
+      "parameters": ["consequence_filters", "vep_settings", "api_limits"]
+    },
+    {
+      "file": "batch_analysis_config.json",
+      "description": "Batch processing limits",
+      "parameters": ["max_workers", "rate_limits", "timeout_settings"]
+    },
+    {
+      "file": "default_config.json",
+      "description": "Shared default values",
+      "parameters": ["api_settings", "general_defaults", "species"]
+    }
+  ],
+  "installation": {
+    "environment_manager": "mamba or conda (mamba recommended)",
+    "python_version": "3.10+",
+    "dependencies": ["fastmcp", "loguru", "requests", "pathlib", "typing", "argparse"],
+    "mcp_installation_options": [
+      "fastmcp install src/server.py --name Ensembl-MCP-Server",
+      "claude mcp add Ensembl-MCP-Server -- $(pwd)/env/bin/python $(pwd)/src/server.py",
+      "Manual configuration in settings.json"
+    ]
+  },
+  "workflows": [
+    {
+      "name": "Gene Investigation",
+      "goal": "Investigate BRCA1 gene and retrieve its sequence",
+      "steps": [
+        "Use lookup_gene with gene_id \"BRCA1\" and expand True",
+        "Use retrieve_sequence with gene_id \"ENSG00000012048\" and format_type \"fasta\""
+      ]
+    },
+    {
+      "name": "Variant Analysis",
+      "goal": "Analyze clinical significance of variants",
+      "steps": [
+        "Use annotate_variant with variant_id \"rs2234693\" and consequences True"
+      ]
+    },
+    {
+      "name": "Batch Processing",
+      "goal": "Process multiple genes at once",
+      "steps": [
+        "Submit batch analysis for @examples/data/example_genes.txt with comprehensive True",
+        "Check job status and retrieve results"
+      ]
+    }
+  ]
+}

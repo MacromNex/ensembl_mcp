@@ -1,0 +1,25 @@
+{
+  "_description": "Configuration for gene lookup script",
+  "_source": "Extracted from examples/use_case_1_gene_lookup.py",
+
+  "api": {
+    "base_url": "https://rest.ensembl.org",
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "timeout": 30
+  },
+
+  "defaults": {
+    "species": "homo_sapiens",
+    "format": "json",
+    "expand": false
+  },
+
+  "limits": {
+    "max_search_limit": 200
+  },
+
+  "output": {
+    "format": "json",
+    "indent": 2
+  }
+}

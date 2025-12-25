@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""
+Use Case 1: Gene Lookup and Information Retrieval
+==================================================
+
+This script demonstrates how to look up detailed gene information using Ensembl's REST API.
+It supports gene IDs, gene symbols, and includes options for transcript and exon details.
+
+Example Usage:
+    python examples/use_case_1_gene_lookup.py --gene BRCA1 --species homo_sapiens
+    python examples/use_case_1_gene_lookup.py --gene ENSG00000012048 --expand
+    python examples/use_case_1_gene_lookup.py --gene TP53 --format json --output results.json
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+import requests
+from typing import Dict, Any, Optional
+
+
+class EnsemblGeneLookup:
+    """Client for looking up gene information from Ensembl REST API."""
+
+    def __init__(self):
+        self.base_url = "https://rest.ensembl.org"
+        self.session = requests.Session()
+        self.session.headers.update({
+            'Content-Type': 'application/json',
+            'User-Agent': 'Ensembl-MCP-Client/1.0.0'
+        })
+
+    def lookup_gene(self, gene_id: str, species: str = "homo_sapiens",
+                   expand: bool = False, format_type: str = "json") -> Dict[str, Any]:
+        """
+        Look up detailed gene information by stable ID or symbol.
+
+        Args:
+            gene_id: Ensembl gene ID or gene symbol (e.g., ENSG00000139618, BRCA2)
+            species: Species name (default: homo_sapiens)
+            expand: Include transcript and exon details (default: False)
+            format_type: Output format (json, fasta, gff)
+
+        Returns:
+            Gene information as dictionary
+        """
+        # Build URL and parameters
+        url = f"{self.base_url}/lookup/id/{gene_id}"
+        params = {"species": species}
+
+        if expand:
+            params["expand"] = "1"
+
+        # Make API request
+        try:
+            response = self.session.get(url, params=params)
+            response.raise_for_status()
+
+            if format_type == "json":
+                return response.json()
+            else:
+                return {"raw_content": response.text, "format": format_type}
+
+        except requests.exceptions.HTTPError as e:
+            if e.response.status_code == 404:
+                raise ValueError(f"Gene '{gene_id}' not found for species '{species}'")
+            else:
+                raise RuntimeError(f"API error: {e.response.status_code} - {e.response.text}")
+        except requests.exceptions.RequestException as e:
+            raise RuntimeError(f"Network error: {str(e)}")
+
+    def search_genes(self, query: str, species: str = "homo_sapiens",
+                    feature: str = "gene", limit: int = 25) -> Dict[str, Any]:
+        """
+        Search for genes by name, description, or identifier.
+
+        Args:
+            query: Search term (gene name, description, or partial match)
+            species: Species name (default: homo_sapiens)
+            feature: Feature type to search (gene, transcript)
+            limit: Maximum results (1-200)
+
+        Returns:
+            Search results as dictionary
+        """
+        url = f"{self.base_url}/search"
+        params = {
+            "q": query,
+            "species": species,
+            "feature": feature,
+            "limit": limit
+        }
+
+        try:
+            response = self.session.get(url, params=params)
+            response.raise_for_status()
+            return response.json()
+
+        except requests.exceptions.RequestException as e:
+            raise RuntimeError(f"Search error: {str(e)}")
+
+
+def main():
+    """Main function with command line argument parsing."""
+    parser = argparse.ArgumentParser(
+        description="Look up gene information from Ensembl",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+    # Look up BRCA1 gene in human
+    python %(prog)s --gene BRCA1
+
+    # Look up gene with full transcript details
+    python %(prog)s --gene ENSG00000012048 --expand
+
+    # Search for insulin-related genes
+    python %(prog)s --search insulin --limit 10
+
+    # Look up gene in mouse
+    python %(prog)s --gene Tp53 --species mus_musculus
+        """
+    )
+
+    # Main operation
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--gene", help="Gene ID or symbol to lookup")
+    group.add_argument("--search", help="Search term for gene search")
+
+    # Options
+    parser.add_argument("--species", default="homo_sapiens",
+                       help="Species name (default: homo_sapiens)")
+    parser.add_argument("--expand", action="store_true",
+                       help="Include transcript and exon details (for lookup)")
+    parser.add_argument("--format", choices=["json", "fasta", "gff"],
+                       default="json", help="Output format")
+    parser.add_argument("--limit", type=int, default=25,
+                       help="Maximum search results (1-200)")
+    parser.add_argument("--output", help="Output file path")
+    parser.add_argument("--verbose", "-v", action="store_true",
+                       help="Verbose output")
+
+    args = parser.parse_args()
+
+    # Initialize client
+    client = EnsemblGeneLookup()
+
+    try:
+        # Perform operation
+        if args.gene:
+            if args.verbose:
+                print(f"Looking up gene: {args.gene} (species: {args.species})")
+
+            result = client.lookup_gene(
+                gene_id=args.gene,
+                species=args.species,
+                expand=args.expand,
+                format_type=args.format
+            )
+
+            if args.verbose and args.format == "json":
+                print(f"Found gene: {result.get('display_name', 'N/A')}")
+                print(f"Description: {result.get('description', 'N/A')}")
+                print(f"Location: {result.get('seq_region_name', 'N/A')}:"
+                      f"{result.get('start', 'N/A')}-{result.get('end', 'N/A')}")
+
+        else:  # search
+            if args.verbose:
+                print(f"Searching genes: {args.search} (species: {args.species})")
+
+            result = client.search_genes(
+                query=args.search,
+                species=args.species,
+                limit=args.limit
+            )
+
+            if args.verbose:
+                results_count = len(result.get("results", []))
+                print(f"Found {results_count} results")
+
+        # Output results
+        if args.output:
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+
+            if args.format == "json":
+                with open(output_path, 'w') as f:
+                    json.dump(result, f, indent=2)
+                print(f"Results saved to: {output_path}")
+            else:
+                with open(output_path, 'w') as f:
+                    f.write(result.get("raw_content", ""))
+                print(f"Results saved to: {output_path}")
+        else:
+            if args.format == "json":
+                print(json.dumps(result, indent=2))
+            else:
+                print(result.get("raw_content", ""))
+
+    except (ValueError, RuntimeError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("\nOperation cancelled", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

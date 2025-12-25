@@ -1,0 +1,28 @@
+{
+  "_description": "Configuration for variant annotation script",
+  "_source": "Extracted from examples/use_case_4_variant_annotation.py",
+
+  "api": {
+    "base_url": "https://rest.ensembl.org",
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "timeout": 30
+  },
+
+  "defaults": {
+    "species": "homo_sapiens",
+    "consequences": false
+  },
+
+  "consequence_types": {
+    "high_impact": ["stop_gained", "stop_lost", "frameshift_variant"],
+    "moderate_impact": ["missense_variant", "inframe_insertion", "inframe_deletion"],
+    "low_impact": ["synonymous_variant", "stop_retained_variant"],
+    "default_filter": ["missense_variant", "stop_gained", "stop_lost", "frameshift_variant"]
+  },
+
+  "output": {
+    "format": "json",
+    "include_summary": true,
+    "indent": 2
+  }
+}

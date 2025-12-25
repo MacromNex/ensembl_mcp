@@ -1,0 +1,33 @@
+{
+  "_description": "Configuration for batch analysis script",
+  "_source": "Extracted from examples/use_case_6_batch_analysis.py",
+
+  "api": {
+    "base_url": "https://rest.ensembl.org",
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "timeout": 30
+  },
+
+  "defaults": {
+    "species": "homo_sapiens",
+    "format": "json",
+    "max_workers": 5
+  },
+
+  "limits": {
+    "max_genes_batch": 200,
+    "max_regions_batch": 50,
+    "request_delay": 0.1
+  },
+
+  "parallel": {
+    "max_workers": 5,
+    "request_delay": 0.1
+  },
+
+  "output": {
+    "format": "json",
+    "include_summary": true,
+    "indent": 2
+  }
+}

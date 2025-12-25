@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+"""
+Script: batch_analysis.py
+Description: Batch analysis and high-throughput processing using Ensembl REST API
+
+Original Use Case: examples/use_case_6_batch_analysis.py
+Dependencies Removed: None (already minimal)
+
+Usage:
+    python scripts/batch_analysis.py --genes gene_list.txt --output results/batch_genes.json
+
+Example:
+    python scripts/batch_analysis.py --gene-list BRCA1,BRCA2,TP53 --output results/genes.json
+"""
+
+# ==============================================================================
+# Minimal Imports (only essential packages)
+# ==============================================================================
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Dict, Any, Optional, Union, List
+import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# ==============================================================================
+# Configuration (extracted from use case)
+# ==============================================================================
+DEFAULT_CONFIG = {
+    "base_url": "https://rest.ensembl.org",
+    "species": "homo_sapiens",
+    "timeout": 30,
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "max_genes_batch": 200,
+    "max_regions_batch": 50,
+    "max_workers": 5,
+    "request_delay": 0.1,  # Delay between requests to respect rate limits
+}
+
+# ==============================================================================
+# Core Function (main logic extracted from use case)
+# ==============================================================================
+def run_batch_analysis(
+    genes: Optional[Union[str, Path, List[str]]] = None,
+    regions: Optional[Union[str, Path, List[str]]] = None,
+    variants: Optional[Union[str, Path, List[str]]] = None,
+    species: str = "homo_sapiens",
+    format_type: str = "json",
+    max_workers: int = 5,
+    include_sequences: bool = False,
+    comprehensive: bool = False,
+    output_file: Optional[Union[str, Path]] = None,
+    config: Optional[Dict[str, Any]] = None,
+    **kwargs
+) -> Dict[str, Any]:
+    """
+    Run batch analysis on multiple genes, regions, or variants.
+
+    Args:
+        genes: File path, list of gene IDs, or comma-separated string
+        regions: File path, list of regions, or comma-separated string
+        variants: File path, list of variant IDs, or comma-separated string
+        species: Species name (default: homo_sapiens)
+        format_type: Output format (json, fasta)
+        max_workers: Maximum parallel workers
+        include_sequences: Fetch sequences (with regions)
+        comprehensive: Comprehensive analysis (genes + sequences + homologs)
+        output_file: Path to save output (optional)
+        config: Configuration dict (uses DEFAULT_CONFIG if not provided)
+        **kwargs: Override specific config parameters
+
+    Returns:
+        Dict containing:
+            - result: Main computation result
+            - output_file: Path to output file (if saved)
+            - metadata: Execution metadata
+
+    Example:
+        >>> result = run_batch_analysis(genes=["BRCA1", "BRCA2"], output_file="batch.json")
+        >>> print(result['result']['successful_lookups'])
+    """
+    # Setup
+    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
+
+    # Determine operation type and parse inputs
+    operation_types = [genes, regions, variants]
+    if sum(1 for op in operation_types if op is not None) != 1:
+        raise ValueError("Exactly one operation must be specified: genes, regions, or variants")
+
+    # Parse input data
+    if genes:
+        data_list = _parse_input(genes)
+        operation_type = "genes"
+    elif regions:
+        data_list = _parse_input(regions)
+        operation_type = "regions"
+    elif variants:
+        data_list = _parse_input(variants)
+        operation_type = "variants"
+
+    # Initialize HTTP session
+    session = requests.Session()
+    session.headers.update({
+        'Content-Type': 'application/json',
+        'User-Agent': config['user_agent']
+    })
+
+    # Core processing
+    try:
+        if operation_type == "genes":
+            if comprehensive:
+                result = _comprehensive_gene_analysis(session, data_list, species, config)
+            else:
+                result = _batch_gene_lookup(session, data_list, species, config)
+        elif operation_type == "regions":
+            if include_sequences:
+                result = _batch_sequence_fetch(session, data_list, species, format_type, config)
+            else:
+                # Just return the regions list for validation
+                result = {"regions": data_list, "message": "Use --sequences flag to fetch sequence data"}
+        elif operation_type == "variants":
+            result = _batch_variant_analysis(session, data_list, species, config, max_workers)
+
+    except requests.exceptions.RequestException as e:
+        raise RuntimeError(f"Network error: {str(e)}")
+    finally:
+        session.close()
+
+    # Save output if requested
+    output_path = None
+    if output_file:
+        output_path = Path(output_file)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(output_path, 'w') as f:
+            json.dump(result, f, indent=2)
+
+    return {
+        "result": result,
+        "output_file": str(output_path) if output_path else None,
+        "metadata": {
+            "operation_type": operation_type,
+            "species": species,
+            "format_type": format_type,
+            "data_count": len(data_list),
+            "comprehensive": comprehensive,
+            "include_sequences": include_sequences,
+            "config": config
+        }
+    }
+
+
+def _parse_input(input_data: Union[str, Path, List[str]]) -> List[str]:
+    """Parse input data from various formats."""
+    if isinstance(input_data, list):
+        return input_data
+    elif isinstance(input_data, (str, Path)):
+        input_path = Path(input_data)
+        if input_path.exists():
+            # Read from file
+            with open(input_path, 'r') as f:
+                return [line.strip() for line in f if line.strip()]
+        else:
+            # Assume comma-separated string
+            return [item.strip() for item in str(input_data).split(',') if item.strip()]
+    else:
+        raise ValueError(f"Invalid input format: {type(input_data)}")
+
+
+def _batch_gene_lookup(session: requests.Session, gene_ids: List[str], species: str,
+                       config: Dict[str, Any]) -> Dict[str, Any]:
+    """Look up multiple genes simultaneously."""
+    if len(gene_ids) > config['max_genes_batch']:
+        raise ValueError(f"Maximum {config['max_genes_batch']} genes allowed per batch")
+
+    url = f"{config['base_url']}/lookup/id"
+    data = {"ids": gene_ids}
+
+    response = session.post(url, json=data, timeout=config['timeout'])
+    response.raise_for_status()
+
+    result = response.json()
+
+    # Process results
+    successful_ids = set(result.keys())
+    requested_ids = set(gene_ids)
+    failed_ids = requested_ids - successful_ids
+
+    return {
+        "input_gene_count": len(gene_ids),
+        "successful_lookups": len(result),
+        "failed_lookups": list(failed_ids),
+        "species": species,
+        "genes": result,
+        "summary": _summarize_gene_batch(result, gene_ids)
+    }
+
+
+def _batch_sequence_fetch(session: requests.Session, regions: List[str], species: str,
+                          format_type: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    """Fetch sequences for multiple regions or features."""
+    if len(regions) > config['max_regions_batch']:
+        raise ValueError(f"Maximum {config['max_regions_batch']} regions allowed per batch")
+
+    def fetch_single_sequence(region):
+        """Fetch sequence for a single region."""
+        time.sleep(config['request_delay'])  # Rate limiting
+
+        # Determine URL based on region format
+        if ":" in region and "-" in region:
+            url = f"{config['base_url']}/sequence/region/{species}/{region}"
+        else:
+            url = f"{config['base_url']}/sequence/id/{region}"
+
+        params = {"content-type": "application/json" if format_type == "json" else "text/x-fasta"}
+
+        try:
+            response = session.get(url, params=params, timeout=config['timeout'])
+            response.raise_for_status()
+
+            if format_type == "json":
+                return {"region": region, "data": response.json(), "success": True}
+            else:
+                return {"region": region, "data": response.text, "success": True}
+        except Exception as e:
+            return {"region": region, "error": str(e), "success": False}
+
+    # Process regions in parallel
+    sequences = {}
+    with ThreadPoolExecutor(max_workers=config['max_workers']) as executor:
+        future_to_region = {executor.submit(fetch_single_sequence, region): region
+                           for region in regions}
+
+        for future in as_completed(future_to_region):
+            result = future.result()
+            sequences[result["region"]] = result
+
+    return {
+        "input_region_count": len(regions),
+        "successful_fetches": sum(1 for r in sequences.values() if r.get("success", False)),
+        "failed_fetches": sum(1 for r in sequences.values() if not r.get("success", False)),
+        "species": species,
+        "format": format_type,
+        "sequences": sequences
+    }
+
+
+def _batch_variant_analysis(session: requests.Session, variant_ids: List[str], species: str,
+                           config: Dict[str, Any], max_workers: int) -> Dict[str, Any]:
+    """Analyze multiple variants simultaneously."""
+    def analyze_single_variant(variant_id):
+        """Analyze a single variant."""
+        time.sleep(config['request_delay'])  # Rate limiting
+
+        url = f"{config['base_url']}/variation/{species}/{variant_id}"
+        params = {"content-type": "application/json"}
+
+        try:
+            response = session.get(url, params=params, timeout=config['timeout'])
+            response.raise_for_status()
+            return {"variant": variant_id, "data": response.json(), "success": True}
+        except Exception as e:
+            return {"variant": variant_id, "error": str(e), "success": False}
+
+    # Process variants in parallel
+    variants = {}
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_variant = {executor.submit(analyze_single_variant, variant_id): variant_id
+                           for variant_id in variant_ids}
+
+        for future in as_completed(future_to_variant):
+            result = future.result()
+            variants[result["variant"]] = result
+
+    return {
+        "input_variant_count": len(variant_ids),
+        "successful_analyses": sum(1 for v in variants.values() if v.get("success", False)),
+        "failed_analyses": sum(1 for v in variants.values() if not v.get("success", False)),
+        "species": species,
+        "variants": variants
+    }
+
+
+def _comprehensive_gene_analysis(session: requests.Session, gene_ids: List[str], species: str,
+                                config: Dict[str, Any]) -> Dict[str, Any]:
+    """Comprehensive analysis combining genes, sequences, and homologs."""
+    # Start with basic gene lookup
+    gene_result = _batch_gene_lookup(session, gene_ids, species, config)
+
+    comprehensive_result = {
+        "gene_analysis": gene_result,
+        "sequence_analysis": None,
+        "homolog_analysis": None,
+        "comprehensive_summary": {}
+    }
+
+    # Add sequence analysis for successful genes
+    successful_genes = list(gene_result["genes"].keys())
+    if successful_genes:
+        try:
+            seq_result = _batch_sequence_fetch(session, successful_genes, species, "json", config)
+            comprehensive_result["sequence_analysis"] = seq_result
+        except Exception as e:
+            comprehensive_result["sequence_analysis"] = {"error": str(e)}
+
+    # Note: Homolog analysis would require additional API endpoints
+    # that may not be working (as noted in step4 report)
+    comprehensive_result["homolog_analysis"] = {
+        "note": "Homolog analysis skipped - API endpoints reported as non-functional in step4"
+    }
+
+    comprehensive_result["comprehensive_summary"] = {
+        "total_genes_requested": len(gene_ids),
+        "genes_found": gene_result["successful_lookups"],
+        "sequences_fetched": (comprehensive_result["sequence_analysis"]["successful_fetches"]
+                             if comprehensive_result["sequence_analysis"] and "successful_fetches" in comprehensive_result["sequence_analysis"]
+                             else 0)
+    }
+
+    return comprehensive_result
+
+
+def _summarize_gene_batch(genes: Dict[str, Any], requested_ids: List[str]) -> Dict[str, Any]:
+    """Generate summary statistics for gene batch."""
+    chromosomes = {}
+    biotypes = {}
+    total_length = 0
+
+    for gene_data in genes.values():
+        if isinstance(gene_data, dict):
+            # Count chromosomes
+            chr_name = gene_data.get('seq_region_name', 'unknown')
+            chromosomes[chr_name] = chromosomes.get(chr_name, 0) + 1
+
+            # Count biotypes
+            biotype = gene_data.get('biotype', 'unknown')
+            biotypes[biotype] = biotypes.get(biotype, 0) + 1
+
+            # Calculate total length
+            start = gene_data.get('start', 0)
+            end = gene_data.get('end', 0)
+            if start and end:
+                total_length += abs(end - start)
+
+    return {
+        "total_genes": len(genes),
+        "requested_genes": len(requested_ids),
+        "success_rate": len(genes) / len(requested_ids) if requested_ids else 0,
+        "chromosomes": chromosomes,
+        "biotypes": biotypes,
+        "total_genomic_length": total_length
+    }
+
+
+# ==============================================================================
+# CLI Interface
+# ==============================================================================
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+
+    # Main operation
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--genes", help="File with gene IDs (one per line)")
+    group.add_argument("--gene-list", help="Comma-separated gene IDs")
+    group.add_argument("--regions", help="File with genomic regions (one per line)")
+    group.add_argument("--variants", help="File with variant IDs (one per line)")
+
+    # Analysis options
+    parser.add_argument("--sequences", action="store_true",
+                       help="Fetch sequences (with --regions)")
+    parser.add_argument("--comprehensive", action="store_true",
+                       help="Comprehensive analysis (genes + sequences)")
+
+    # Options
+    parser.add_argument("--species", default="homo_sapiens",
+                       help="Species name (default: homo_sapiens)")
+    parser.add_argument("--format", choices=["json", "fasta"],
+                       default="json", help="Output format for sequences")
+    parser.add_argument("--max-workers", type=int, default=5,
+                       help="Maximum parallel workers (default: 5)")
+    parser.add_argument("--output", "-o", help="Output file path")
+    parser.add_argument("--config", "-c", help="Config file (JSON)")
+    parser.add_argument("--verbose", "-v", action="store_true",
+                       help="Verbose output")
+
+    args = parser.parse_args()
+
+    # Load config if provided
+    config = None
+    if args.config:
+        with open(args.config) as f:
+            config = json.load(f)
+
+    # Determine input data
+    genes = args.genes or args.gene_list
+    regions = args.regions
+    variants = args.variants
+
+    # Run
+    try:
+        result = run_batch_analysis(
+            genes=genes,
+            regions=regions,
+            variants=variants,
+            species=args.species,
+            format_type=args.format,
+            max_workers=args.max_workers,
+            include_sequences=args.sequences,
+            comprehensive=args.comprehensive,
+            output_file=args.output,
+            config=config
+        )
+
+        # Verbose output
+        if args.verbose:
+            metadata = result['metadata']
+            print(f"✅ Batch {metadata['operation_type']} analysis completed")
+            print(f"Species: {metadata['species']}")
+            print(f"Data items: {metadata['data_count']}")
+
+            if metadata['operation_type'] == "genes":
+                gene_data = result['result']
+                print(f"Successful lookups: {gene_data['successful_lookups']}")
+                print(f"Failed lookups: {len(gene_data['failed_lookups'])}")
+
+        # Output results if no file specified
+        if not args.output:
+            print(json.dumps(result['result'], indent=2))
+        else:
+            print(f"✅ Results saved to: {result['output_file']}")
+
+    except (ValueError, RuntimeError, FileNotFoundError) as e:
+        print(f"❌ Error: {e}")
+        return 1
+
+    return 0
+
+
+if __name__ == '__main__':
+    exit(main())

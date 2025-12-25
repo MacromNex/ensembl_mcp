@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""
+Script: gene_lookup.py
+Description: Look up detailed gene information from Ensembl REST API
+
+Original Use Case: examples/use_case_1_gene_lookup.py
+Dependencies Removed: None (already minimal)
+
+Usage:
+    python scripts/gene_lookup.py --gene BRCA1 --output results/gene_info.json
+
+Example:
+    python scripts/gene_lookup.py --gene ENSG00000012048 --expand --output results/brca1.json
+"""
+
+# ==============================================================================
+# Minimal Imports (only essential packages)
+# ==============================================================================
+import argparse
+import json
+from pathlib import Path
+from typing import Dict, Any, Optional, Union
+import requests
+
+# ==============================================================================
+# Configuration (extracted from use case)
+# ==============================================================================
+DEFAULT_CONFIG = {
+    "base_url": "https://rest.ensembl.org",
+    "species": "homo_sapiens",
+    "timeout": 30,
+    "user_agent": "Ensembl-MCP-Client/1.0.0",
+    "default_format": "json",
+    "max_search_limit": 200
+}
+
+# ==============================================================================
+# Core Function (main logic extracted from use case)
+# ==============================================================================
+def run_gene_lookup(
+    gene_id: Optional[str] = None,
+    search_term: Optional[str] = None,
+    species: str = "homo_sapiens",
+    expand: bool = False,
+    output_file: Optional[Union[str, Path]] = None,
+    format_type: str = "json",
+    limit: int = 25,
+    config: Optional[Dict[str, Any]] = None,
+    **kwargs
+) -> Dict[str, Any]:
+    """
+    Look up gene information or search genes from Ensembl REST API.
+
+    Args:
+        gene_id: Ensembl gene ID or gene symbol
+        search_term: Search term for gene search (alternative to gene_id)
+        species: Species name (default: homo_sapiens)
+        expand: Include transcript and exon details (default: False)
+        output_file: Path to save output (optional)
+        format_type: Output format (json, fasta, gff)
+        limit: Maximum search results (1-200)
+        config: Configuration dict (uses DEFAULT_CONFIG if not provided)
+        **kwargs: Override specific config parameters
+
+    Returns:
+        Dict containing:
+            - result: Main computation result
+            - output_file: Path to output file (if saved)
+            - metadata: Execution metadata
+
+    Example:
+        >>> result = run_gene_lookup(gene_id="ENSG00000012048", output_file="brca1.json")
+        >>> print(result['result']['display_name'])
+    """
+    # Setup
+    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
+
+    if not gene_id and not search_term:
+        raise ValueError("Either gene_id or search_term must be provided")
+
+    # Initialize HTTP session
+    session = requests.Session()
+    session.headers.update({
+        'Content-Type': 'application/json',
+        'User-Agent': config['user_agent']
+    })
+
+    # Core processing
+    try:
+        if gene_id:
+            result = _lookup_gene(session, gene_id, species, expand, format_type, config)
+            operation_type = "lookup"
+        else:
+            result = _search_genes(session, search_term, species, limit, config)
+            operation_type = "search"
+
+    except requests.exceptions.RequestException as e:
+        raise RuntimeError(f"Network error: {str(e)}")
+    finally:
+        session.close()
+
+    # Save output if requested
+    output_path = None
+    if output_file:
+        output_path = Path(output_file)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        if format_type == "json":
+            with open(output_path, 'w') as f:
+                json.dump(result, f, indent=2)
+        else:
+            with open(output_path, 'w') as f:
+                f.write(result.get("raw_content", ""))
+
+    return {
+        "result": result,
+        "output_file": str(output_path) if output_path else None,
+        "metadata": {
+            "operation_type": operation_type,
+            "species": species,
+            "format_type": format_type,
+            "config": config
+        }
+    }
+
+
+def _lookup_gene(session: requests.Session, gene_id: str, species: str,
+                 expand: bool, format_type: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    """Look up gene information by ID or symbol."""
+    url = f"{config['base_url']}/lookup/id/{gene_id}"
+    params = {"species": species}
+
+    if expand:
+        params["expand"] = "1"
+
+    try:
+        response = session.get(url, params=params, timeout=config['timeout'])
+        response.raise_for_status()
+
+        if format_type == "json":
+            return response.json()
+        else:
+            return {"raw_content": response.text, "format": format_type}
+
+    except requests.exceptions.HTTPError as e:
+        if e.response.status_code == 404:
+            raise ValueError(f"Gene '{gene_id}' not found for species '{species}'")
+        else:
+            raise RuntimeError(f"API error: {e.response.status_code} - {e.response.text}")
+
+
+def _search_genes(session: requests.Session, query: str, species: str,
+                  limit: int, config: Dict[str, Any]) -> Dict[str, Any]:
+    """Search for genes by name, description, or identifier using xrefs endpoint."""
+    # Use xrefs/symbol endpoint for gene symbol lookup
+    url = f"{config['base_url']}/xrefs/symbol/{species}/{query}"
+    headers = {'Content-Type': 'application/json'}
+
+    response = session.get(url, headers=headers, timeout=config['timeout'])
+    response.raise_for_status()
+
+    # The xrefs endpoint returns a list of matches
+    xrefs_data = response.json()
+
+    # Filter for genes only and limit results
+    gene_results = [item for item in xrefs_data if item.get('type') == 'gene'][:limit]
+
+    return {"search_results": gene_results, "total_found": len(gene_results)}
+
+
+# ==============================================================================
+# CLI Interface
+# ==============================================================================
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+
+    # Main operation
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--gene", help="Gene ID or symbol to lookup")
+    group.add_argument("--search", help="Search term for gene search")
+
+    # Options
+    parser.add_argument("--species", default="homo_sapiens",
+                       help="Species name (default: homo_sapiens)")
+    parser.add_argument("--expand", action="store_true",
+                       help="Include transcript and exon details (for lookup)")
+    parser.add_argument("--format", choices=["json", "fasta", "gff"],
+                       default="json", help="Output format")
+    parser.add_argument("--limit", type=int, default=25,
+                       help="Maximum search results (1-200)")
+    parser.add_argument("--output", "-o", help="Output file path")
+    parser.add_argument("--config", "-c", help="Config file (JSON)")
+    parser.add_argument("--verbose", "-v", action="store_true",
+                       help="Verbose output")
+
+    args = parser.parse_args()
+
+    # Load config if provided
+    config = None
+    if args.config:
+        with open(args.config) as f:
+            config = json.load(f)
+
+    # Run
+    try:
+        result = run_gene_lookup(
+            gene_id=args.gene,
+            search_term=args.search,
+            species=args.species,
+            expand=args.expand,
+            output_file=args.output,
+            format_type=args.format,
+            limit=args.limit,
+            config=config
+        )
+
+        # Verbose output
+        if args.verbose:
+            metadata = result['metadata']
+            print(f"✅ {metadata['operation_type'].title()} completed for species: {metadata['species']}")
+
+            if args.gene and metadata['format_type'] == "json":
+                gene_info = result['result']
+                print(f"Gene: {gene_info.get('display_name', 'N/A')}")
+                print(f"Description: {gene_info.get('description', 'N/A')[:100]}...")
+                print(f"Location: {gene_info.get('seq_region_name', 'N/A')}:"
+                      f"{gene_info.get('start', 'N/A')}-{gene_info.get('end', 'N/A')}")
+            elif args.search:
+                search_results = result['result']
+                count = len(search_results.get("results", []))
+                print(f"Found {count} results for '{args.search}'")
+
+        # Output results if no file specified
+        if not args.output:
+            if args.format == "json":
+                print(json.dumps(result['result'], indent=2))
+            else:
+                print(result['result'].get("raw_content", ""))
+        else:
+            print(f"✅ Results saved to: {result['output_file']}")
+
+    except (ValueError, RuntimeError) as e:
+        print(f"❌ Error: {e}")
+        return 1
+
+    return 0
+
+
+if __name__ == '__main__':
+    exit(main())
