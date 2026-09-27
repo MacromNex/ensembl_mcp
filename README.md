@@ -69,30 +69,26 @@ The Ensembl-MCP-Server provides seamless access to Ensembl's genomics databases 
 - Python 3.10+
 - Internet connection for accessing Ensembl REST API
 
-### Create Environment
+### Quick Setup
+
+The easiest way to set up the environment is using the provided setup script:
 
 ```bash
-# Navigate to the MCP directory
-cd /home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/ensembl_mcp
-
-# Determine package manager (prefer mamba over conda)
-if command -v mamba &> /dev/null; then
-    PKG_MGR="mamba"
-else
-    PKG_MGR="conda"
-fi
-echo "Using package manager: $PKG_MGR"
-
-# Create conda environment
-$PKG_MGR create -p ./env python=3.10 -y
-
-# Activate environment
-$PKG_MGR activate ./env
+cd ensembl_mcp
+bash quick_setup.sh
 ```
 
-### Install Dependencies
+This will automatically create the environment and install all dependencies.
+
+### Manual Installation (Alternative)
+
+If you prefer manual installation:
 
 ```bash
+# Create conda environment
+mamba create -p ./env python=3.10 -y
+mamba activate ./env
+
 # Install essential packages
 pip install requests pathlib typing argparse
 
