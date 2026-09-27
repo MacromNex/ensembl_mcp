@@ -1,0 +1,26 @@
+# Example variant IDs for annotation testing
+# Format: rs numbers or variant identifiers
+
+# Common variants with known clinical significance
+rs2234693
+rs4773857
+rs1801133
+rs1042522
+rs121913527
+
+# BRCA1/BRCA2 variants
+rs80357713
+rs80357906
+rs28897672
+rs41293463
+
+# Cancer-associated variants
+rs121434568
+rs28934578
+rs17849781
+rs121913529
+
+# Pharmacogenomic variants
+rs1065852
+rs4244285
+rs1799853
