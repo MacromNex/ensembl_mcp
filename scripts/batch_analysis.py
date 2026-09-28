@@ -159,7 +159,10 @@ def _parse_input(input_data: Union[str, Path, List[str]]) -> List[str]:
         if input_path.exists():
             # Read from file
             with open(input_path, 'r') as f:
-                return [line.strip() for line in f if line.strip()]
+                return [
+                    line.strip() for line in f
+                    if line.strip() and not line.lstrip().startswith('#')
+                ]
         else:
             # Assume comma-separated string
             return [item.strip() for item in str(input_data).split(',') if item.strip()]
@@ -182,13 +185,13 @@ def _batch_gene_lookup(session: requests.Session, gene_ids: List[str], species: 
     result = response.json()
 
     # Process results
-    successful_ids = set(result.keys())
+    successful_ids = {gene_id for gene_id, gene_data in result.items() if gene_data}
     requested_ids = set(gene_ids)
     failed_ids = requested_ids - successful_ids
 
     return {
         "input_gene_count": len(gene_ids),
-        "successful_lookups": len(result),
+        "successful_lookups": len(successful_ids),
         "failed_lookups": list(failed_ids),
         "species": species,
         "genes": result,
@@ -295,7 +298,10 @@ def _comprehensive_gene_analysis(session: requests.Session, gene_ids: List[str],
     }
 
     # Add sequence analysis for successful genes
-    successful_genes = list(gene_result["genes"].keys())
+    successful_genes = [
+        gene_id for gene_id, gene_data in gene_result["genes"].items()
+        if gene_data
+    ]
     if successful_genes:
         try:
             seq_result = _batch_sequence_fetch(session, successful_genes, species, "json", config)
@@ -387,6 +393,14 @@ def main():
                        help="Verbose output")
 
     args = parser.parse_args()
+
+    for option, value in (
+        ("--genes", args.genes),
+        ("--regions", args.regions),
+        ("--variants", args.variants),
+    ):
+        if value and not Path(value).is_file():
+            parser.error(f"{option} file not found: {value}")
 
     # Load config if provided
     config = None
