@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # ==============================================================================
 DEFAULT_CONFIG = {
     "base_url": "https://rest.ensembl.org",
+    "gene_resolve_url": "https://mygene.info/v3/query",
     "species": "homo_sapiens",
     "timeout": 30,
     "user_agent": "Ensembl-MCP-Client/1.0.0",
@@ -36,6 +37,15 @@ DEFAULT_CONFIG = {
     "max_regions_batch": 50,
     "max_workers": 5,
     "request_delay": 0.1,  # Delay between requests to respect rate limits
+    "gene_resolve_species_map": {
+        "homo_sapiens": "9606",
+        "mus_musculus": "10090",
+        "rattus_norvegicus": "10116",
+        "danio_rerio": "7955",
+        "drosophila_melanogaster": "7227",
+        "caenorhabditis_elegans": "6239",
+        "saccharomyces_cerevisiae": "559292"
+    }
 }
 
 # ==============================================================================
@@ -170,14 +180,77 @@ def _parse_input(input_data: Union[str, Path, List[str]]) -> List[str]:
         raise ValueError(f"Invalid input format: {type(input_data)}")
 
 
+def _extract_ensembl_gene_id(value: Any) -> Optional[str]:
+    """Extract an Ensembl gene ID from MyGene.info response values."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        for item in value:
+            gene_id = _extract_ensembl_gene_id(item)
+            if gene_id:
+                return gene_id
+    if isinstance(value, dict):
+        return _extract_ensembl_gene_id(value.get("gene"))
+    return None
+
+
+def _resolve_gene_ids(session: requests.Session, gene_ids: List[str], species: str,
+                      config: Dict[str, Any]) -> Dict[str, str]:
+    """Resolve gene symbols to Ensembl IDs while leaving Ensembl IDs unchanged."""
+    resolved = {
+        gene_id: gene_id for gene_id in gene_ids
+        if gene_id.upper().startswith("ENS")
+    }
+    symbols = [gene_id for gene_id in gene_ids if gene_id not in resolved]
+
+    if not symbols:
+        return resolved
+
+    search_species = config.get("gene_resolve_species_map", {}).get(species, species)
+    try:
+        response = session.post(
+            config["gene_resolve_url"],
+            json={
+                "q": symbols,
+                "scopes": "symbol",
+                "species": search_species,
+                "fields": "symbol,ensembl.gene",
+                "size": len(symbols)
+            },
+            timeout=config["timeout"]
+        )
+        response.raise_for_status()
+    except requests.exceptions.RequestException as e:
+        raise RuntimeError(f"Gene symbol resolution error: {str(e)}")
+
+    payload = response.json()
+    if not isinstance(payload, list):
+        raise RuntimeError("Gene symbol resolution returned an unexpected response")
+
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        query = item.get("query")
+        ensembl_gene_id = _extract_ensembl_gene_id(item.get("ensembl"))
+        if query in symbols and ensembl_gene_id:
+            resolved[query] = ensembl_gene_id
+
+    return resolved
+
+
 def _batch_gene_lookup(session: requests.Session, gene_ids: List[str], species: str,
                        config: Dict[str, Any]) -> Dict[str, Any]:
     """Look up multiple genes simultaneously."""
     if len(gene_ids) > config['max_genes_batch']:
         raise ValueError(f"Maximum {config['max_genes_batch']} genes allowed per batch")
 
+    resolved_ids = _resolve_gene_ids(session, gene_ids, species, config)
+    if not resolved_ids:
+        raise ValueError(f"Could not resolve any gene identifiers: {', '.join(gene_ids)}")
+
+    lookup_ids = list(dict.fromkeys(resolved_ids.values()))
     url = f"{config['base_url']}/lookup/id"
-    data = {"ids": gene_ids}
+    data = {"ids": lookup_ids}
 
     response = session.post(url, json=data, timeout=config['timeout'])
     response.raise_for_status()
@@ -186,16 +259,19 @@ def _batch_gene_lookup(session: requests.Session, gene_ids: List[str], species: 
 
     # Process results
     successful_ids = {gene_id for gene_id, gene_data in result.items() if gene_data}
-    requested_ids = set(gene_ids)
-    failed_ids = requested_ids - successful_ids
+    failed_ids = [
+        gene_id for gene_id in gene_ids
+        if resolved_ids.get(gene_id, gene_id) not in successful_ids
+    ]
 
     return {
         "input_gene_count": len(gene_ids),
         "successful_lookups": len(successful_ids),
-        "failed_lookups": list(failed_ids),
+        "failed_lookups": failed_ids,
         "species": species,
         "genes": result,
-        "summary": _summarize_gene_batch(result, gene_ids)
+        "resolved_ids": resolved_ids,
+        "summary": _summarize_gene_batch(result, lookup_ids)
     }
 
 
