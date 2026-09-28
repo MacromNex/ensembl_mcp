@@ -127,8 +127,12 @@ def run_gene_lookup(
 def _lookup_gene(session: requests.Session, gene_id: str, species: str,
                  expand: bool, format_type: str, config: Dict[str, Any]) -> Dict[str, Any]:
     """Look up gene information by ID or symbol."""
-    url = f"{config['base_url']}/lookup/id/{gene_id}"
-    params = {"species": species}
+    if gene_id.upper().startswith("ENS"):
+        url = f"{config['base_url']}/lookup/id/{gene_id}"
+        params = {"species": species}
+    else:
+        url = f"{config['base_url']}/lookup/symbol/{species}/{gene_id}"
+        params = {}
 
     if expand:
         params["expand"] = "1"
