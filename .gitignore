@@ -1,5 +1,5 @@
 example/
-data/
+/data/
 results/
 __pycache__/
 *.swp
