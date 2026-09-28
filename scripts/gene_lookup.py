@@ -27,11 +27,21 @@ import requests
 # ==============================================================================
 DEFAULT_CONFIG = {
     "base_url": "https://rest.ensembl.org",
+    "search_url": "https://mygene.info/v3/query",
     "species": "homo_sapiens",
     "timeout": 30,
     "user_agent": "Ensembl-MCP-Client/1.0.0",
     "default_format": "json",
-    "max_search_limit": 200
+    "max_search_limit": 200,
+    "search_species_map": {
+        "homo_sapiens": "9606",
+        "mus_musculus": "10090",
+        "rattus_norvegicus": "10116",
+        "danio_rerio": "7955",
+        "drosophila_melanogaster": "7227",
+        "caenorhabditis_elegans": "6239",
+        "saccharomyces_cerevisiae": "559292"
+    }
 }
 
 # ==============================================================================
@@ -155,21 +165,55 @@ def _lookup_gene(session: requests.Session, gene_id: str, species: str,
 
 def _search_genes(session: requests.Session, query: str, species: str,
                   limit: int, config: Dict[str, Any]) -> Dict[str, Any]:
-    """Search for genes by name, description, or identifier using xrefs endpoint."""
-    # Use xrefs/symbol endpoint for gene symbol lookup
-    url = f"{config['base_url']}/xrefs/symbol/{species}/{query}"
-    headers = {'Content-Type': 'application/json'}
+    """Search for genes by partial symbol using MyGene.info."""
+    search_species = config.get("search_species_map", {}).get(species, species)
+    params = {
+        "q": f"symbol:{query}*",
+        "species": search_species,
+        "fields": "symbol,name,entrezgene,ensembl.gene",
+        "size": min(max(int(limit), 1), config["max_search_limit"])
+    }
 
-    response = session.get(url, headers=headers, timeout=config['timeout'])
+    response = session.get(
+        config["search_url"],
+        params=params,
+        timeout=config["timeout"]
+    )
     response.raise_for_status()
+    payload = response.json()
 
-    # The xrefs endpoint returns a list of matches
-    xrefs_data = response.json()
+    search_results = []
+    for hit in payload.get("hits", []):
+        ensembl_data = hit.get("ensembl", {})
+        ensembl_gene_id = ensembl_data.get("gene")
 
-    # Filter for genes only and limit results
-    gene_results = [item for item in xrefs_data if item.get('type') == 'gene'][:limit]
+        if isinstance(ensembl_gene_id, list):
+            ensembl_gene_id = next(
+                (item for item in ensembl_gene_id if isinstance(item, str)),
+                None
+            )
+        elif isinstance(ensembl_gene_id, dict):
+            ensembl_gene_id = ensembl_gene_id.get("gene")
 
-    return {"search_results": gene_results, "total_found": len(gene_results)}
+        primary_id = ensembl_gene_id or hit.get("entrezgene") or hit.get("_id")
+        search_results.append({
+            "id": primary_id,
+            "type": "gene",
+            "dbname": "Ensembl" if ensembl_gene_id else "EntrezGene",
+            "display_id": hit.get("symbol"),
+            "primary_id": primary_id,
+            "description": hit.get("name"),
+            "symbol": hit.get("symbol"),
+            "ensembl_gene_id": ensembl_gene_id,
+            "entrezgene": hit.get("entrezgene"),
+            "source": "mygene.info"
+        })
+
+    return {
+        "search_results": search_results,
+        "total_found": len(search_results),
+        "source": "mygene.info"
+    }
 
 
 # ==============================================================================
