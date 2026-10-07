@@ -226,7 +226,7 @@ python scripts/batch_analysis.py \
 
 ```bash
 # Install MCP server for Claude Code
-fastmcp install claude-code src/server.py --name Ensembl-MCP-Server
+fastmcp install claude-code src/server.py --name Ensembl-MCP-Server --with loguru --with requests
 ```
 
 ### Option 2: Manual Installation for Claude Code
