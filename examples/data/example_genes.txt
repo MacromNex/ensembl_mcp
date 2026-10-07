@@ -1,0 +1,28 @@
+# Example genes for testing Ensembl MCP tools
+# One gene per line - supports both gene symbols and Ensembl IDs
+
+# Human genes of interest
+BRCA1
+BRCA2
+TP53
+EGFR
+MYC
+KRAS
+PIK3CA
+APC
+RB1
+VHL
+
+# Ensembl gene IDs
+ENSG00000012048
+ENSG00000139618
+ENSG00000141510
+ENSG00000146648
+ENSG00000136997
+
+# Genes for comparative genomics testing
+FOXP2
+HOX2A
+INSULIN
+HEMOGLOBIN
+ACTIN
