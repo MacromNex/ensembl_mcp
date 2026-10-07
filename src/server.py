@@ -388,13 +388,15 @@ def submit_batch_analysis(
     """
     script_path = str(SCRIPTS_DIR / "batch_analysis.py")
 
-    # Handle gene_list parameter (convert to genes)
-    genes_input = genes or gene_list
-
-    # Determine the operation type for job naming
-    if genes_input:
+    # gene_list is a comma-separated string (batch_analysis.py --gene-list),
+    # while genes is a FILE path (batch_analysis.py --genes). They are NOT
+    # interchangeable: passing a comma list to --genes fails file validation.
+    if gene_list:
+        operation = "gene-list"
+        data_input = gene_list
+    elif genes:
         operation = "genes"
-        data_input = genes_input
+        data_input = genes
     elif regions:
         operation = "regions"
         data_input = regions
