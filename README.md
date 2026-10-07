@@ -139,8 +139,8 @@ python scripts/gene_lookup.py \
 ```
 
 **Parameters:**
-- `--gene, -g`: Gene symbol or Ensembl ID (e.g., "BRCA1", "ENSG00000012048")
-- `--search, -s`: Search term for gene search (alternative to --gene)
+- `--gene`: Gene symbol or Ensembl ID (e.g., "BRCA1", "ENSG00000012048")
+- `--search`: Search term for gene search (alternative to --gene)
 - `--expand`: Include transcript and exon details
 - `--output, -o`: Output file path (default: stdout)
 - `--species`: Species name (default: homo_sapiens)
@@ -167,10 +167,10 @@ python scripts/sequence_retrieval.py \
 ```
 
 **Parameters:**
-- `--region, -r`: Genomic region (e.g., "chr17:43044295-43125364")
-- `--gene, -g`: Gene ID or symbol for gene sequence
-- `--translate, -t`: DNA sequence to translate
-- `--format, -f`: Output format (json, fasta)
+- `--region`: Genomic region (e.g., "chr17:43044295-43125364")
+- `--gene`: Gene ID or symbol for gene sequence
+- `--translate`: DNA sequence to translate
+- `--format`: Output format (json, fasta)
 - `--output, -o`: Output file path (default: stdout)
 
 #### Variant Annotation
@@ -190,8 +190,8 @@ python scripts/variant_annotation.py \
 ```
 
 **Parameters:**
-- `--analyze, -a`: Single variant ID to analyze
-- `--variants, -v`: Comma-separated variant IDs
+- `--analyze`: Single variant ID to analyze
+- `--variants`: Comma-separated variant IDs
 - `--consequences`: Include consequence predictions using VEP
 - `--output, -o`: Output file path (default: stdout)
 
@@ -212,8 +212,8 @@ python scripts/batch_analysis.py \
 ```
 
 **Parameters:**
-- `--genes, -g`: File with gene IDs (one per line)
-- `--gene-list, -l`: Comma-separated gene IDs
+- `--genes`: File with gene IDs (one per line)
+- `--gene-list`: Comma-separated gene IDs
 - `--comprehensive`: Include detailed analysis
 - `--output, -o`: Output file path (default: stdout)
 - `--max-workers`: Maximum parallel workers (default: 5)
