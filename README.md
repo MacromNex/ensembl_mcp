@@ -241,14 +241,14 @@ claude mcp list
 
 ### Option 3: Configure in settings.json
 
-Add to `~/.claude/settings.json`:
+Add to `~/.claude/settings.json` (replace `<PROJECT_ROOT>` with the absolute path of this repository):
 
 ```json
 {
   "mcpServers": {
     "Ensembl-MCP-Server": {
-      "command": "/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/ensembl_mcp/env/bin/python",
-      "args": ["/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/ensembl_mcp/src/server.py"]
+      "command": "<PROJECT_ROOT>/env/bin/python",
+      "args": ["<PROJECT_ROOT>/src/server.py"]
     }
   }
 }
@@ -321,14 +321,14 @@ In Claude Code, use `@` to reference files and directories:
 
 ### Configuration
 
-Add to `~/.gemini/settings.json`:
+Add to `~/.gemini/settings.json` (replace `<PROJECT_ROOT>` with the absolute path of this repository):
 
 ```json
 {
   "mcpServers": {
     "Ensembl-MCP-Server": {
-      "command": "/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/ensembl_mcp/env/bin/python",
-      "args": ["/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/ensembl_mcp/src/server.py"]
+      "command": "<PROJECT_ROOT>/env/bin/python",
+      "args": ["<PROJECT_ROOT>/src/server.py"]
     }
   }
 }
