@@ -13,8 +13,9 @@ class MCPTestRunner:
     """Test runner for MCP server integration tests."""
 
     def __init__(self, server_path: str):
-        self.server_path = Path(server_path)
-        self.scripts_dir = self.server_path.parent.parent / "scripts"
+        self.server_path = Path(server_path).resolve()
+        self.project_root = self.server_path.parent.parent
+        self.scripts_dir = self.project_root / "scripts"
         self.results = {
             "test_date": datetime.now().isoformat(),
             "server_path": str(server_path),
@@ -29,11 +30,14 @@ class MCPTestRunner:
             # Test import
             cmd = [
                 sys.executable, "-c",
-                "from src.server import mcp; print(len(mcp._tool_manager._tools))"
+                (
+                    "import asyncio; from src.server import mcp; "
+                    "print(len(asyncio.run(mcp.list_tools())))"
+                )
             ]
             result = subprocess.run(
                 cmd, capture_output=True, text=True, timeout=30,
-                cwd=self.server_path.parent.parent
+                cwd=self.project_root
             )
             success = result.returncode == 0 and result.stdout.strip().isdigit()
 
@@ -199,7 +203,7 @@ print('SUCCESS' if 'result' in result else 'FAILED')
                 f"""
 import sys
 import time
-sys.path.append('src')
+sys.path.append('{self.project_root / "src"}')
 from jobs.manager import JobManager
 
 job_manager = JobManager()
@@ -207,7 +211,7 @@ job_manager = JobManager()
 # Submit test job
 result = job_manager.submit_job(
     script_path='{self.scripts_dir}/batch_analysis.py',
-    args={{'genes': 'ENSG00000012048', 'format': 'json'}},
+    args={{'gene_list': 'ENSG00000012048', 'format': 'json'}},
     job_name='integration_test'
 )
 
@@ -228,7 +232,7 @@ print('SUCCESS' if final_status['status'] == 'completed' else f"FAILED: {{final_
 
             result = subprocess.run(
                 cmd, capture_output=True, text=True, timeout=180,
-                cwd=self.server_path.parent.parent
+                cwd=self.project_root
             )
             success = result.returncode == 0 and "SUCCESS" in result.stdout
 

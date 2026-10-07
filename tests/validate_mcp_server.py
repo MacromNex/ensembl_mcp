@@ -6,19 +6,27 @@ Final validation script for the MCP server
 import subprocess
 import sys
 import json
+import asyncio
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 def validate_server_starts():
     """Test that the MCP server starts without errors"""
     print("🚀 Testing MCP server startup...")
 
     try:
-        # Test server help output
+        # Test server import and configured server name
         result = subprocess.run(
-            ["mamba", "run", "-p", "./env", "python", "src/server.py", "--help"],
+            [
+                sys.executable,
+                "-c",
+                "from src.server import mcp; print(mcp.name)"
+            ],
             capture_output=True,
             text=True,
-            timeout=30
+            timeout=30,
+            cwd=PROJECT_ROOT
         )
 
         if result.returncode == 0:
@@ -58,10 +66,10 @@ def validate_tools_available():
 
     try:
         # Import server and check tools
-        sys.path.insert(0, str(Path(__file__).parent / "src"))
+        sys.path.insert(0, str(PROJECT_ROOT / "src"))
         from server import mcp
 
-        available_tools = [tool.name for tool in mcp.tools]
+        available_tools = [tool.name for tool in asyncio.run(mcp.list_tools())]
 
         missing_tools = set(expected_tools) - set(available_tools)
         extra_tools = set(available_tools) - set(expected_tools)
@@ -88,10 +96,11 @@ def validate_dependencies():
 
     try:
         result = subprocess.run(
-            ["mamba", "run", "-p", "./env", "pip", "list"],
+            [sys.executable, "-m", "pip", "list"],
             capture_output=True,
             text=True,
-            timeout=15
+            timeout=15,
+            cwd=PROJECT_ROOT
         )
 
         if result.returncode == 0:
@@ -135,7 +144,7 @@ def validate_structure():
 
     missing = []
     for path in required_paths:
-        if not Path(path).exists():
+        if not (PROJECT_ROOT / path).exists():
             missing.append(path)
 
     if not missing:

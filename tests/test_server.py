@@ -8,6 +8,8 @@ import sys
 import json
 from pathlib import Path
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 def test_gene_lookup():
     """Test the gene lookup functionality"""
     print("Testing gene lookup...")
@@ -15,7 +17,7 @@ def test_gene_lookup():
     # Test with a known gene
     try:
         # Import the function directly for testing
-        sys.path.insert(0, str(Path(__file__).parent / "scripts"))
+        sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
         from gene_lookup import run_gene_lookup
 
         result = run_gene_lookup(
@@ -39,7 +41,7 @@ def test_sequence_retrieval():
     print("Testing sequence retrieval...")
 
     try:
-        sys.path.insert(0, str(Path(__file__).parent / "scripts"))
+        sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
         from sequence_retrieval import run_sequence_retrieval
 
         # Test with a small region
@@ -70,7 +72,7 @@ def test_job_manager():
     print("Testing job manager...")
 
     try:
-        sys.path.insert(0, str(Path(__file__).parent / "src"))
+        sys.path.insert(0, str(PROJECT_ROOT / "src"))
         from jobs.manager import job_manager
 
         # Test job listing (should work even with no jobs)

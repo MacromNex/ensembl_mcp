@@ -3,12 +3,16 @@
 Final test to verify MCP server is working
 """
 
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 def test_server_import():
     """Test that the server can be imported without errors"""
     try:
         import sys
-        from pathlib import Path
-        sys.path.insert(0, str(Path(__file__).parent / "src"))
+        sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
         from server import mcp
         print("✅ Server imports successfully")
