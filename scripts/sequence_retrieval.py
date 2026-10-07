@@ -121,7 +121,6 @@ def run_sequence_retrieval(
             # Initialize HTTP session for API calls
             session = requests.Session()
             session.headers.update({
-                'Content-Type': 'application/json',
                 'User-Agent': config['user_agent']
             })
 
@@ -265,7 +264,6 @@ def _batch_sequence_fetch(batch_file: Union[str, Path], species: str,
     # Process each region
     session = requests.Session()
     session.headers.update({
-        'Content-Type': 'application/json',
         'User-Agent': config['user_agent']
     })
 

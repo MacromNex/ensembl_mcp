@@ -29,7 +29,6 @@ class EnsemblBatchAnalysis:
         self.base_url = "https://rest.ensembl.org"
         self.session = requests.Session()
         self.session.headers.update({
-            'Content-Type': 'application/json',
             'User-Agent': 'Ensembl-MCP-Client/1.0.0'
         })
         self.max_workers = max_workers

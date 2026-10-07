@@ -112,7 +112,6 @@ def run_batch_analysis(
     # Initialize HTTP session
     session = requests.Session()
     session.headers.update({
-        'Content-Type': 'application/json',
         'User-Agent': config['user_agent']
     })
 
