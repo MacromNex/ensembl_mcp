@@ -95,17 +95,17 @@
   "demo_data": [
     {
       "file": "example_genes.txt",
-      "description": "28 human genes including BRCA1, BRCA2, TP53, EGFR, MYC, KRAS",
+      "description": "20 human genes including BRCA1, BRCA2, TP53, EGFR, MYC, KRAS",
       "used_by": ["lookup_gene", "batch_analysis", "submit_batch_analysis"]
     },
     {
       "file": "example_variants.txt",
-      "description": "15 clinically relevant variants (rs numbers) including rs2234693, rs4773857",
+      "description": "16 clinically relevant variants (rs numbers) including rs2234693, rs4773857",
       "used_by": ["annotate_variant"]
     },
     {
       "file": "genomic_regions.txt",
-      "description": "10 genomic regions including BRCA1/BRCA2 loci",
+      "description": "9 genomic regions including BRCA1/BRCA2 loci",
       "used_by": ["retrieve_sequence"]
     },
     {

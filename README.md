@@ -451,7 +451,7 @@ Submit batch analysis for @examples/data/example_genes.txt with comprehensive Tr
 ```
 
 **Expected Output:**
-- Analysis results for 27 genes
+- Analysis results for 20 genes
 - Success/failure statistics
 - Comprehensive metadata for each gene
 
@@ -463,9 +463,9 @@ The `examples/data/` directory contains sample data for testing:
 
 | File | Description | Use With |
 |------|-------------|----------|
-| `example_genes.txt` | 27 human genes including BRCA1, BRCA2, TP53 | Gene lookup, batch analysis |
-| `example_variants.txt` | 15 clinically relevant variants (rs numbers) | Variant annotation |
-| `genomic_regions.txt` | 10 genomic regions including BRCA1/BRCA2 loci | Sequence retrieval |
+| `example_genes.txt` | 20 human genes including BRCA1, BRCA2, TP53 | Gene lookup, batch analysis |
+| `example_variants.txt` | 16 clinically relevant variants (rs numbers) | Variant annotation |
+| `genomic_regions.txt` | 9 genomic regions including BRCA1/BRCA2 loci | Sequence retrieval |
 | `sample_genes.txt` | Alternative gene list for testing | Batch processing |
 
 ### Sample Gene List (example_genes.txt)

@@ -127,7 +127,7 @@ mamba install -p ./env requests -y
 - Ranges from small test regions to large complex loci
 
 ### Variant IDs
-- **`data/example_variants.txt`**: 15 clinically relevant variants
+- **`data/example_variants.txt`**: 16 clinically relevant variants
 - Includes cancer-associated variants, pharmacogenomic markers
 - Mix of common polymorphisms and pathogenic mutations
 
