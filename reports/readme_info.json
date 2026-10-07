@@ -144,7 +144,7 @@
   "installation": {
     "environment_manager": "mamba or conda (mamba recommended)",
     "python_version": "3.10+",
-    "dependencies": ["fastmcp", "loguru", "requests", "pathlib", "typing", "argparse"],
+    "dependencies": ["fastmcp", "loguru", "requests"],
     "mcp_installation_options": [
       "fastmcp install claude-code src/server.py --name Ensembl-MCP-Server --with loguru --with requests",
       "claude mcp add Ensembl-MCP-Server -- $(pwd)/env/bin/python $(pwd)/src/server.py",

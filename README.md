@@ -90,7 +90,7 @@ mamba create -p ./env python=3.10 -y
 mamba activate ./env
 
 # Install essential packages
-pip install requests pathlib typing argparse
+pip install requests  # pathlib/typing/argparse are stdlib in Python 3.10
 
 # Install MCP dependencies
 pip install fastmcp loguru --ignore-installed

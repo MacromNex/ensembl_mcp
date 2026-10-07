@@ -7,13 +7,17 @@ cd "$(dirname "$0")"
 
 echo "Setting up Ensembl MCP..."
 
-# Create conda/mamba environment with Python 3.10
-(command -v mamba >/dev/null 2>&1 && mamba create -p ./env python=3.10 -y) || \
-(command -v conda >/dev/null 2>&1 && conda create -p ./env python=3.10 -y) || \
-(echo "Warning: Neither mamba nor conda found, creating venv instead" && python3 -m venv ./env)
+# Create conda/mamba environment with Python 3.10 (idempotent: reuse if present)
+if [ -x ./env/bin/python ]; then
+    echo "Reusing existing environment at ./env"
+else
+    (command -v mamba >/dev/null 2>&1 && mamba create -p ./env python=3.10 -y) || \
+    (command -v conda >/dev/null 2>&1 && conda create -p ./env python=3.10 -y) || \
+    (echo "Warning: Neither mamba nor conda found, creating venv instead" && python3 -m venv ./env)
+fi
 
-# Install Python dependencies
-./env/bin/pip install requests pathlib typing argparse
+# Install Python dependencies (pathlib/typing/argparse are stdlib in 3.10)
+./env/bin/pip install requests
 
 # Install MCP dependencies
 ./env/bin/pip install fastmcp loguru --ignore-installed
