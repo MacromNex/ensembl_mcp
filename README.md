@@ -560,8 +560,9 @@ claude mcp add Ensembl-MCP-Server -- $(pwd)/env/bin/python $(pwd)/src/server.py
 ```bash
 # Test server directly
 python -c "
+import asyncio
 from src.server import mcp
-print(list(mcp.list_tools().keys()))
+print([t.name for t in asyncio.run(mcp.list_tools())])
 "
 ```
 
