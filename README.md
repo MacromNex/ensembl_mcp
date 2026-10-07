@@ -632,7 +632,7 @@ python src/server.py &
 
 ```bash
 # Run MCP server in dev mode
-fastmcp dev src/server.py
+fastmcp dev inspector src/server.py
 ```
 
 ### Adding New Tools
