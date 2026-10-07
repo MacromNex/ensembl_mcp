@@ -146,7 +146,7 @@
     "python_version": "3.10+",
     "dependencies": ["fastmcp", "loguru", "requests", "pathlib", "typing", "argparse"],
     "mcp_installation_options": [
-      "fastmcp install src/server.py --name Ensembl-MCP-Server",
+      "fastmcp install claude-code src/server.py --name Ensembl-MCP-Server",
       "claude mcp add Ensembl-MCP-Server -- $(pwd)/env/bin/python $(pwd)/src/server.py",
       "Manual configuration in settings.json"
     ]
