@@ -221,7 +221,7 @@ job_id = result['job_id']
 for i in range(30):
     time.sleep(1)
     status = job_manager.get_job_status(job_id)
-    if status['status'] != 'pending':
+    if status['status'] not in ('pending', 'running'):
         break
 
 # Check final status
