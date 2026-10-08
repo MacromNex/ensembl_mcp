@@ -34,6 +34,7 @@ DEFAULT_CONFIG = {
     "timeout": 30,
     "user_agent": "Ensembl-MCP-Client/1.0.0",
     "max_genes_batch": 200,
+    "max_homolog_genes": 5,  # /homology returns ~hundreds per gene; cap the batch
     "max_regions_batch": 50,
     "max_workers": 5,
     "request_delay": 0.1,  # Delay between requests to respect rate limits
@@ -359,6 +360,46 @@ def _batch_variant_analysis(session: requests.Session, variant_ids: List[str], s
     }
 
 
+def _batch_homolog_analysis(session: requests.Session, gene_ids: List[str],
+                            species: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    """Fetch orthologues for up to ``max_homolog_genes`` genes."""
+    limit = int(config.get("max_homolog_genes", 5))
+    selected = gene_ids[:limit]
+    results: Dict[str, Any] = {}
+
+    for gene_id in selected:
+        url = f"{config['base_url']}/homology/id/{species}/{gene_id}"
+        try:
+            time.sleep(config.get("request_delay", 0.1))
+            response = session.get(
+                url,
+                params={"type": "orthologues", "content-type": "application/json"},
+                timeout=config["timeout"],
+            )
+            response.raise_for_status()
+            payload = response.json()
+            homologies = (payload.get("data") or [{}])[0].get("homologies", [])
+            results[gene_id] = {
+                "total_homologies": len(homologies),
+                "target_species": sorted({
+                    h.get("target", {}).get("species")
+                    for h in homologies if h.get("target", {}).get("species")
+                }),
+                "sample": [
+                    {
+                        "target_gene_id": h.get("target", {}).get("id"),
+                        "target_species": h.get("target", {}).get("species"),
+                        "homology_type": h.get("type"),
+                    }
+                    for h in homologies[:5]
+                ],
+            }
+        except Exception as e:
+            results[gene_id] = {"error": str(e)}
+
+    return {"genes_analyzed": selected, "results": results}
+
+
 def _comprehensive_gene_analysis(session: requests.Session, gene_ids: List[str], species: str,
                                 config: Dict[str, Any]) -> Dict[str, Any]:
     """Comprehensive analysis combining genes, sequences, and homologs."""
@@ -384,18 +425,25 @@ def _comprehensive_gene_analysis(session: requests.Session, gene_ids: List[str],
         except Exception as e:
             comprehensive_result["sequence_analysis"] = {"error": str(e)}
 
-    # Note: Homolog analysis would require additional API endpoints
-    # that may not be working (as noted in step4 report)
-    comprehensive_result["homolog_analysis"] = {
-        "note": "Homolog analysis skipped - API endpoints reported as non-functional in step4"
-    }
+    # Homolog analysis via /homology/id/:species/:id (the endpoint is
+    # available; the earlier "step4" note was based on a wrong URL).
+    if successful_genes:
+        comprehensive_result["homolog_analysis"] = _batch_homolog_analysis(
+            session, successful_genes, species, config
+        )
+    else:
+        comprehensive_result["homolog_analysis"] = {"genes_analyzed": [], "results": {}}
 
     comprehensive_result["comprehensive_summary"] = {
         "total_genes_requested": len(gene_ids),
         "genes_found": gene_result["successful_lookups"],
         "sequences_fetched": (comprehensive_result["sequence_analysis"]["successful_fetches"]
                              if comprehensive_result["sequence_analysis"] and "successful_fetches" in comprehensive_result["sequence_analysis"]
-                             else 0)
+                             else 0),
+        "homologs_analyzed": len([
+            g for g, data in comprehensive_result["homolog_analysis"]["results"].items()
+            if "error" not in data
+        ])
     }
 
     return comprehensive_result
