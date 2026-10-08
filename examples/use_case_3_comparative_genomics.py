@@ -255,6 +255,7 @@ class EnsemblComparativeGenomics:
 
         identities = []
         positionals = []
+        errors = []
 
         for target_species in target_species_list:
             try:
@@ -287,10 +288,17 @@ class EnsemblComparativeGenomics:
                     }
 
             except Exception as e:
+                errors.append(str(e))
                 comparison_result["ortholog_comparison"][target_species] = {
                     "found": False,
                     "error": str(e)
                 }
+
+        # If no target species could be queried at all, the source gene is
+        # invalid (or the API is down) -> surface it instead of returning an
+        # all-empty "success" (R17).
+        if errors and len(errors) == len(target_species_list):
+            raise ValueError(errors[0])
 
         # Calculate averages
         if identities:

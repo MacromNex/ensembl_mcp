@@ -72,8 +72,20 @@ def test_known_gene_with_zero_homologies_is_ok():
     print("PASS known gene with no homologs -> empty (not an error)")
 
 
+def test_compare_species_unknown_gene_raises():
+    client = _client_with({"data": []})
+    try:
+        client.compare_species_orthologs("NOPE", target_species_list=["mus_musculus", "rattus_norvegicus"])
+    except ValueError as e:
+        assert "not found" in str(e), e
+        print("PASS compare_species unknown gene -> ValueError")
+        return
+    raise AssertionError("compare_species_orthologs silently succeeded for unknown gene")
+
+
 if __name__ == "__main__":
     test_unknown_gene_raises()
     test_known_gene_returns_homologies()
     test_known_gene_with_zero_homologies_is_ok()
+    test_compare_species_unknown_gene_raises()
     print("All use_case_3 homolog tests passed")
