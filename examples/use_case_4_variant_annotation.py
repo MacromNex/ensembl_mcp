@@ -45,17 +45,21 @@ class EnsemblVariantAnnotation:
         Returns:
             Variant data as dictionary
         """
-        url = f"{self.base_url}/variation/region/{species}/{region}"
-        params = {"content-type": "application/json"}
-
-        if consequence_types:
-            params["consequence_type"] = ",".join(consequence_types)
+        # Ensembl exposes variants-in-region via /overlap (the /variation/region
+        # path does not exist and returns "species 'region'"). consequence_types
+        # is applied client-side because /overlap has no consequence_type param.
+        url = f"{self.base_url}/overlap/region/{species}/{region}"
+        params = {"feature": "variation", "content-type": "application/json"}
 
         try:
             response = self.session.get(url, params=params)
             response.raise_for_status()
 
             result = response.json()
+
+            if consequence_types:
+                wanted = set(consequence_types)
+                result = [v for v in result if v.get("consequence_type") in wanted]
 
             # Process and summarize variants
             processed_result = {
@@ -180,11 +184,11 @@ class EnsemblVariantAnnotation:
 
         for variant in variants:
             # Variant class distribution
-            var_class = variant.get("var_class", "unknown")
+            var_class = variant.get("var_class") or variant.get("feature_type") or "unknown"
             summary["variant_classes"][var_class] = summary["variant_classes"].get(var_class, 0) + 1
 
             # Consequence types
-            most_severe = variant.get("most_severe_consequence")
+            most_severe = variant.get("consequence_type") or variant.get("most_severe_consequence")
             if most_severe:
                 summary["consequence_types"][most_severe] = summary["consequence_types"].get(most_severe, 0) + 1
 
@@ -250,7 +254,7 @@ class EnsemblVariantAnnotation:
         filtered_variants = []
 
         for variant in variants_data["variants"]:
-            most_severe = variant.get("most_severe_consequence")
+            most_severe = variant.get("consequence_type") or variant.get("most_severe_consequence")
             if most_severe and most_severe in consequence_filter:
                 filtered_variants.append(variant)
 

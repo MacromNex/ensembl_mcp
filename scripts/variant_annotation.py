@@ -230,16 +230,20 @@ def _get_variant_consequences(session: requests.Session, variants: List[str], sp
 def _get_variants_in_region(session: requests.Session, region: str, species: str,
                            consequence_filter: Optional[List[str]], config: Dict[str, Any]) -> Dict[str, Any]:
     """Get genetic variants in a genomic region."""
-    url = f"{config['base_url']}/variation/region/{species}/{region}"
-    params = {"content-type": "application/json"}
-
-    if consequence_filter:
-        params["consequence_type"] = ",".join(consequence_filter)
+    # Ensembl exposes variants-in-region via /overlap (the /variation/region
+    # path does not exist and returns "species 'region'"). consequence_filter
+    # is applied client-side because /overlap has no consequence_type param.
+    url = f"{config['base_url']}/overlap/region/{species}/{region}"
+    params = {"feature": "variation", "content-type": "application/json"}
 
     try:
         response = session.get(url, params=params, timeout=config['timeout'])
         response.raise_for_status()
         variant_data = response.json()
+
+        if consequence_filter:
+            wanted = set(consequence_filter)
+            variant_data = [v for v in variant_data if v.get("consequence_type") in wanted]
 
         return {
             "region": region,
@@ -268,12 +272,13 @@ def _summarize_variants(variants: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     for variant in variants:
         # Count consequence types
-        consequences = variant.get('most_severe_consequence', 'unknown')
+        consequences = (variant.get('consequence_type')
+                        or variant.get('most_severe_consequence') or 'unknown')
         if consequences:
             consequence_counts[consequences] = consequence_counts.get(consequences, 0) + 1
 
         # Count variant types
-        var_type = variant.get('var_class', 'unknown')
+        var_type = variant.get('var_class') or variant.get('feature_type') or 'unknown'
         variant_types[var_type] = variant_types.get(var_type, 0) + 1
 
         # Count clinical significance
