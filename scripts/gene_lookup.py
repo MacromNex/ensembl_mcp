@@ -168,6 +168,25 @@ def _lookup_gene(session: requests.Session, gene_id: str, species: str,
             raise RuntimeError(f"API error: {e.response.status_code} - {e.response.text}")
 
 
+def _extract_ensembl_gene_id(value: Any) -> Optional[str]:
+    """Extract an Ensembl gene ID from a MyGene.info ``ensembl`` field.
+
+    MyGene returns this field in several shapes depending on the record:
+    a bare string, a dict like {"gene": "ENSG..."}, a list of such dicts
+    (multiple mappings), or None. Return the first usable ID.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        for item in value:
+            gene_id = _extract_ensembl_gene_id(item)
+            if gene_id:
+                return gene_id
+    if isinstance(value, dict):
+        return _extract_ensembl_gene_id(value.get("gene"))
+    return None
+
+
 def _search_genes(session: requests.Session, query: str, species: str,
                   limit: int, config: Dict[str, Any]) -> Dict[str, Any]:
     """Search for genes by partial symbol using MyGene.info."""
@@ -189,16 +208,7 @@ def _search_genes(session: requests.Session, query: str, species: str,
 
     search_results = []
     for hit in payload.get("hits", []):
-        ensembl_data = hit.get("ensembl", {})
-        ensembl_gene_id = ensembl_data.get("gene")
-
-        if isinstance(ensembl_gene_id, list):
-            ensembl_gene_id = next(
-                (item for item in ensembl_gene_id if isinstance(item, str)),
-                None
-            )
-        elif isinstance(ensembl_gene_id, dict):
-            ensembl_gene_id = ensembl_gene_id.get("gene")
+        ensembl_gene_id = _extract_ensembl_gene_id(hit.get("ensembl"))
 
         primary_id = ensembl_gene_id or hit.get("entrezgene") or hit.get("_id")
         search_results.append({
