@@ -57,7 +57,6 @@ The Ensembl-MCP-Server provides seamless access to Ensembl's genomics databases 
 │   ├── variant_annotation_config.json
 │   ├── batch_analysis_config.json
 │   └── default_config.json
-└── repo/                   # Original repository
 ```
 
 ---
