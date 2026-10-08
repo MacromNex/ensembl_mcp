@@ -230,7 +230,8 @@ class EnsemblBatchAnalysis:
         def get_homologs_for_gene(gene_id):
             try:
                 time.sleep(self.request_delay)
-                url = f"{self.base_url}/homology/id/{gene_id}"
+                # Ensembl requires the species in the path: /homology/id/:species/:id
+                url = f"{self.base_url}/homology/id/{species}/{gene_id}"
                 response = self.session.get(url, params={"content-type": "application/json"})
                 response.raise_for_status()
                 return gene_id, response.json()

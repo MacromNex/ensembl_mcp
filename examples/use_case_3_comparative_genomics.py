@@ -47,7 +47,8 @@ class EnsemblComparativeGenomics:
         Returns:
             Homolog data as dictionary
         """
-        url = f"{self.base_url}/homology/id/{gene_id}"
+        # Ensembl requires the species in the path: /homology/id/:species/:id
+        url = f"{self.base_url}/homology/id/{species}/{gene_id}"
         params = {"content-type": "application/json"}
 
         if target_species:
