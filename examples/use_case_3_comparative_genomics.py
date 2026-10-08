@@ -119,7 +119,8 @@ class EnsemblComparativeGenomics:
         Returns:
             Gene tree data as dictionary
         """
-        url = f"{self.base_url}/genetree/id/{gene_id}"
+        # /genetree/id expects a gene-tree ID (ENSGT...); for a gene id use the member endpoint
+        url = f"{self.base_url}/genetree/member/id/{species}/{gene_id}"
         params = {"content-type": "application/json"}
 
         if clusterset_id:
