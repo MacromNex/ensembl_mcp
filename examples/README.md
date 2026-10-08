@@ -121,7 +121,9 @@ mamba run -p ./env python examples/use_case_6_batch_analysis.py --genes ensembl_
 mamba run -p ./env python examples/use_case_6_batch_analysis.py --genes ensembl_ids_only.txt --comprehensive --output comprehensive_analysis.json
 ```
 
-**Note**: Batch processing works best with Ensembl gene IDs. Gene symbols may cause errors due to lookup failures.
+**Note**: This example resolves only Ensembl gene IDs (`ENSG...`). Gene symbols are
+reported as failed lookups (not a crash), and an all-symbol input exits non-zero;
+for symbol resolution use `scripts/batch_analysis.py`.
 
 ## Troubleshooting
 

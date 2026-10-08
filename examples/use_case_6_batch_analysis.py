@@ -57,23 +57,29 @@ class EnsemblBatchAnalysis:
             response = self.session.post(url, json=data)
             response.raise_for_status()
 
-            result = response.json()
+            result = response.json() or {}
 
-            # Process results
+            # /lookup/id returns null for ids it cannot resolve (e.g. gene
+            # symbols); count those as failed instead of crashing.
+            successful_ids = {gid for gid, data in result.items() if data}
+            failed_ids = [gid for gid in gene_ids if gid not in successful_ids]
+
+            # R17: an all-failed batch must fail loudly, not report success.
+            if not successful_ids:
+                raise ValueError(
+                    "Could not resolve any gene identifiers: "
+                    + ", ".join(gene_ids)
+                    + " (this endpoint takes Ensembl IDs, not symbols)"
+                )
+
             processed_result = {
                 "input_gene_count": len(gene_ids),
-                "successful_lookups": len(result),
-                "failed_lookups": [],
+                "successful_lookups": len(successful_ids),
+                "failed_lookups": failed_ids,
                 "species": species,
                 "genes": result,
                 "summary": self._summarize_gene_batch(result, gene_ids)
             }
-
-            # Find failed lookups
-            successful_ids = set(result.keys())
-            requested_ids = set(gene_ids)
-            failed_ids = requested_ids - successful_ids
-            processed_result["failed_lookups"] = list(failed_ids)
 
             return processed_result
 
@@ -265,14 +271,15 @@ class EnsemblBatchAnalysis:
 
     def _summarize_gene_batch(self, genes: Dict[str, Any], requested_ids: List[str]) -> Dict[str, Any]:
         """Summarize batch gene lookup results."""
+        found = {gid: data for gid, data in genes.items() if isinstance(data, dict)}
         summary = {
-            "success_rate": len(genes) / len(requested_ids) * 100,
+            "success_rate": (len(found) / len(requested_ids) * 100) if requested_ids else 0,
             "biotypes": {},
             "chromosomes": {},
             "species_distribution": {}
         }
 
-        for gene_data in genes.values():
+        for gene_data in found.values():
             # Biotypes
             biotype = gene_data.get("biotype", "unknown")
             summary["biotypes"][biotype] = summary["biotypes"].get(biotype, 0) + 1
