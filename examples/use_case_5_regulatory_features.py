@@ -46,19 +46,20 @@ class EnsemblRegulatoryAnalysis:
         Returns:
             Regulatory feature data as dictionary
         """
-        url = f"{self.base_url}/regulatory/species/{species}/region/{region}"
-        params = {"content-type": "application/json"}
-
-        if feature_type:
-            params["feature_type"] = feature_type
-        if cell_type:
-            params["cell_type"] = cell_type
+        # /regulatory/species/... does not exist; use the /overlap endpoint.
+        # It cannot filter by feature_type/cell_type, so filter client-side
+        # (feature_type matches the "description" field, e.g. "enhancer").
+        url = f"{self.base_url}/overlap/region/{species}/{region}"
+        params = {"feature": "regulatory", "content-type": "application/json"}
 
         try:
             response = self.session.get(url, params=params)
             response.raise_for_status()
 
             result = response.json()
+            if feature_type:
+                wanted = feature_type.lower()
+                result = [f for f in result if wanted in (f.get("description") or "").lower()]
 
             # Process and summarize regulatory features
             processed_result = {
@@ -94,17 +95,18 @@ class EnsemblRegulatoryAnalysis:
         Returns:
             Motif feature data as dictionary
         """
-        url = f"{self.base_url}/regulatory/species/{species}/microarray/{region}"
-        params = {"content-type": "application/json"}
-
-        if binding_matrix:
-            params["binding_matrix"] = binding_matrix
+        # /regulatory/species/... does not exist; motif features come from
+        # /overlap with feature=motif. binding_matrix is filtered client-side.
+        url = f"{self.base_url}/overlap/region/{species}/{region}"
+        params = {"feature": "motif", "content-type": "application/json"}
 
         try:
             response = self.session.get(url, params=params)
             response.raise_for_status()
 
             result = response.json()
+            if binding_matrix:
+                result = [m for m in result if m.get("binding_matrix_stable_id") == binding_matrix]
 
             # Process motif data
             processed_result = {
@@ -168,7 +170,7 @@ class EnsemblRegulatoryAnalysis:
 
         for feature in features:
             # Feature types
-            feature_type = feature.get("feature_type", "unknown")
+            feature_type = feature.get("description") or feature.get("feature_type", "unknown")
             summary["feature_types"][feature_type] = summary["feature_types"].get(feature_type, 0) + 1
 
             # Activity levels
@@ -213,7 +215,8 @@ class EnsemblRegulatoryAnalysis:
             summary["binding_matrices"][binding_matrix] = summary["binding_matrices"].get(binding_matrix, 0) + 1
 
             # Transcription factors
-            tf_name = motif.get("transcription_factor", "unknown")
+            tf_name = (motif.get("transcription_factor_complex")
+                       or motif.get("transcription_factor") or "unknown")
             summary["transcription_factors"][tf_name] = summary["transcription_factors"].get(tf_name, 0) + 1
 
             # Score distribution
