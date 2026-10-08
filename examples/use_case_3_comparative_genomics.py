@@ -72,9 +72,14 @@ class EnsemblComparativeGenomics:
                 "homologies": []
             }
 
-            if "data" in result and len(result["data"]) > 0:
-                homologies = result["data"][0].get("homologies", [])
+            # Ensembl answers 200 with {"data": []} for an unknown gene id;
+            # treat that as "not found" instead of silently returning no hits.
+            if not result.get("data"):
+                raise ValueError(f"Gene '{gene_id}' not found for species '{species}'")
 
+            homologies = result["data"][0].get("homologies", [])
+
+            if homologies:
                 for homology in homologies:
                     processed_homolog = {
                         "target_gene_id": homology.get("target", {}).get("id"),
