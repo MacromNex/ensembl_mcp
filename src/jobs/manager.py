@@ -189,16 +189,32 @@ class JobManager:
         }
 
     def cancel_job(self, job_id: str) -> Dict[str, Any]:
-        """Cancel a running job."""
-        if job_id in self._running_jobs:
-            self._running_jobs[job_id].terminate()
-            metadata = self._load_metadata(job_id)
-            metadata["status"] = JobStatus.CANCELLED.value
-            metadata["completed_at"] = datetime.now().isoformat()
-            self._save_metadata(job_id, metadata)
-            return {"status": "success", "message": f"Job {job_id} cancelled"}
+        """Cancel a running (or orphaned pending/running) job.
 
-        return {"status": "error", "error": f"Job {job_id} not running"}
+        Only jobs started by *this* process live in ``_running_jobs``. A job
+        left in pending/running by a previous process (e.g. after a server
+        restart) used to make get_job_status report "running" while
+        cancel_job answered "not running" — a self-contradiction. Such
+        orphaned jobs are now cancelled (there is no live process to stop).
+        """
+        metadata = self._load_metadata(job_id)
+        if not metadata:
+            return {"status": "error", "error": f"Job {job_id} not found"}
+
+        process = self._running_jobs.get(job_id)
+        if process is not None:
+            process.terminate()
+        elif metadata["status"] not in (JobStatus.PENDING.value, JobStatus.RUNNING.value):
+            return {
+                "status": "error",
+                "error": f"Job {job_id} is not running (status: {metadata['status']})"
+            }
+
+        metadata["status"] = JobStatus.CANCELLED.value
+        metadata["completed_at"] = datetime.now().isoformat()
+        self._save_metadata(job_id, metadata)
+        self._running_jobs.pop(job_id, None)
+        return {"status": "success", "message": f"Job {job_id} cancelled"}
 
     def list_jobs(self, status: Optional[str] = None) -> Dict[str, Any]:
         """List all jobs, optionally filtered by status."""
