@@ -36,7 +36,7 @@ mamba run -p ./env python examples/use_case_1_gene_lookup.py --gene ENSG00000012
 mamba run -p ./env python examples/use_case_1_gene_lookup.py --gene ENSG00000012048 --expand
 ```
 
-**Note**: Gene lookup by symbol (e.g., "BRCA1") currently doesn't work. Use Ensembl gene IDs instead.
+**Note**: Symbol lookup works too — `--gene BRCA1` resolves via Ensembl `/lookup/symbol` (or pass an Ensembl ID like `ENSG00000012048`).
 
 ### 2. Genomic Sequence Retrieval and Translation
 **File**: `use_case_2_sequence_retrieval.py`
@@ -57,14 +57,24 @@ mamba run -p ./env python examples/use_case_2_sequence_retrieval.py --region "ch
 ### 3. Comparative Genomics and Phylogenetics
 **File**: `use_case_3_comparative_genomics.py`
 **Purpose**: Find orthologs/paralogs, generate phylogenetic trees
-**Status**: ❌ API Issues
+**Status**: ✅ Working
 
-**Note**: The comparative genomics endpoints (homology and gene tree) are currently not working due to API issues.
+```bash
+# Find orthologues of BRCA1 (WORKING)
+mamba run -p ./env python examples/use_case_3_comparative_genomics.py --gene ENSG00000012048 --homologs orthologues --output homologs.json
+
+# Get the gene tree for BRCA1 (WORKING)
+mamba run -p ./env python examples/use_case_3_comparative_genomics.py --gene ENSG00000012048 --tree --output tree.json
+```
+
+**Note**: Homology uses `/homology/id/:species/:id` and gene trees use
+`/genetree/member/id/:species/:id`. (Earlier "API issues" were caused by those
+URLs missing the species segment.)
 
 ### 4. Variant Annotation and Effect Prediction
 **File**: `use_case_4_variant_annotation.py`
 **Purpose**: Retrieve and analyze genetic variants
-**Status**: ⚠️ Partially Working
+**Status**: ✅ Working
 
 ```bash
 # Analyze single variant in detail (WORKING)
@@ -72,17 +82,29 @@ mamba run -p ./env python examples/use_case_4_variant_annotation.py --analyze rs
 
 # Another working variant example
 mamba run -p ./env python examples/use_case_4_variant_annotation.py --analyze rs4773857 --output rs4773857_analysis.json
+
+# Region-based variant lookup (WORKING)
+mamba run -p ./env python examples/use_case_4_variant_annotation.py --region "chr17:43044295-43125364" --output region_variants.json
 ```
 
-**Note**: Region-based variant lookup currently has API parsing issues. Single variant analysis works correctly.
+**Note**: Both single-variant and region-based lookups work (regions use Ensembl `/overlap/region`).
 
 ### 5. Regulatory Feature Analysis
 **File**: `use_case_5_regulatory_features.py`
 **Purpose**: Analyze regulatory elements and transcription factor binding sites
-**Status**: ❌ API Issues
+**Status**: ✅ Working
 
-**Note**: The regulatory features endpoints are currently not available or require different parameter formats.
+```bash
+# Regulatory landscape for the BRCA1 locus (WORKING)
+mamba run -p ./env python examples/use_case_5_regulatory_features.py --region "chr17:43044295-43125364" --landscape --output regulatory_landscape.json
+
+# Transcription-factor binding motifs only (WORKING)
+mamba run -p ./env python examples/use_case_5_regulatory_features.py --region "chr17:43044295-43125364" --motifs --output motifs.json
 ```
+
+**Note**: Regulatory elements and motifs are fetched from Ensembl `/overlap/region`
+with `feature=regulatory` / `feature=motif`. (Earlier "API issues" were caused by
+a non-existent `/regulatory/species/...` URL.)
 
 ### 6. Batch Analysis and High-Throughput Processing
 **File**: `use_case_6_batch_analysis.py`
