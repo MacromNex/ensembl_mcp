@@ -188,6 +188,12 @@ class EnsemblSequenceRetrieval:
             except Exception as e:
                 results[region] = {"error": str(e)}
 
+        if results and all(isinstance(v, dict) and "error" in v for v in results.values()):
+            raise RuntimeError(
+                f"All {len(results)} items failed; first error: "
+                f"{next(iter(results.values()))['error']}"
+            )
+
         return results
 
 

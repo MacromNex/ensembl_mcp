@@ -372,6 +372,12 @@ Examples:
                     except Exception as e:
                         results[variant_id] = {"error": str(e)}
 
+                if results and all("error" in v for v in results.values()):
+                    raise RuntimeError(
+                        f"All {len(results)} variants failed; first error: "
+                        f"{next(iter(results.values()))['error']}"
+                    )
+
                 result = {
                     "variants_analyzed": variant_list,
                     "species": args.species,

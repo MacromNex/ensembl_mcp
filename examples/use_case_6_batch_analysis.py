@@ -141,6 +141,10 @@ class EnsemblBatchAnalysis:
                 if "error" in result:
                     failed_regions.append(region)
 
+        if regions and len(failed_regions) == len(regions):
+            first_err = next((r["error"] for r in results.values() if "error" in r), "unknown error")
+            raise RuntimeError(f"All {len(regions)} regions failed; first error: {first_err}")
+
         return {
             "input_region_count": len(regions),
             "successful_fetches": len([r for r in results.values() if "error" not in r]),
