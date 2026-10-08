@@ -40,11 +40,17 @@ class EnsemblGeneLookup:
             gene_id: Ensembl gene ID or gene symbol (e.g., ENSG00000139618, BRCA2)
             species: Species name (default: homo_sapiens)
             expand: Include transcript and exon details (default: False)
-            format_type: Output format (json, fasta, gff)
+            format_type: Output format; the Ensembl lookup endpoint only supports 'json'
 
         Returns:
             Gene information as dictionary
         """
+        if format_type != "json":
+            raise ValueError(
+                f"format_type '{format_type}' is not supported by the Ensembl lookup "
+                "endpoint (json only): /lookup returns gene metadata, not sequences"
+            )
+
         # Build URL and parameters
         url = f"{self.base_url}/lookup/id/{gene_id}"
         params = {"species": species}
@@ -132,8 +138,8 @@ Examples:
                        help="Species name (default: homo_sapiens)")
     parser.add_argument("--expand", action="store_true",
                        help="Include transcript and exon details (for lookup)")
-    parser.add_argument("--format", choices=["json", "fasta", "gff"],
-                       default="json", help="Output format")
+    parser.add_argument("--format", choices=["json"], default="json",
+                       help="Output format (Ensembl /lookup supports json only)")
     parser.add_argument("--limit", type=int, default=25,
                        help="Maximum search results (1-200)")
     parser.add_argument("--output", help="Output file path")

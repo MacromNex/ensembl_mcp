@@ -44,7 +44,7 @@ These tools return results immediately and are suitable for quick operations:
 | search_term | str | No | None | Search term for gene search (alternative to gene_id) |
 | species | str | No | homo_sapiens | Species name |
 | expand | bool | No | False | Include transcript and exon details |
-| format_type | str | No | json | Output format (json, fasta, gff) |
+| format_type | str | No | json | Output format; the Ensembl /lookup endpoint supports json only |
 | limit | int | No | 25 | Maximum search results (1-200) |
 | output_file | str | No | None | Optional path to save results |
 

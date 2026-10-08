@@ -67,7 +67,7 @@ def run_gene_lookup(
         species: Species name (default: homo_sapiens)
         expand: Include transcript and exon details (default: False)
         output_file: Path to save output (optional)
-        format_type: Output format (json, fasta, gff)
+        format_type: Output format; the Ensembl lookup endpoint only supports 'json'
         limit: Maximum search results (1-200)
         config: Configuration dict (uses DEFAULT_CONFIG if not provided)
         **kwargs: Override specific config parameters
@@ -137,6 +137,11 @@ def run_gene_lookup(
 def _lookup_gene(session: requests.Session, gene_id: str, species: str,
                  expand: bool, format_type: str, config: Dict[str, Any]) -> Dict[str, Any]:
     """Look up gene information by ID or symbol."""
+    if format_type != "json":
+        raise ValueError(
+            f"format_type '{format_type}' is not supported by the Ensembl lookup "
+            "endpoint (json only): /lookup returns gene metadata, not sequences"
+        )
     if gene_id.upper().startswith("ENS"):
         url = f"{config['base_url']}/lookup/id/{gene_id}"
         params = {"species": species}
@@ -235,8 +240,8 @@ def main():
                        help="Species name (default: homo_sapiens)")
     parser.add_argument("--expand", action="store_true",
                        help="Include transcript and exon details (for lookup)")
-    parser.add_argument("--format", choices=["json", "fasta", "gff"],
-                       default="json", help="Output format")
+    parser.add_argument("--format", choices=["json"], default="json",
+                       help="Output format (Ensembl /lookup supports json only)")
     parser.add_argument("--limit", type=int, default=25,
                        help="Maximum search results (1-200)")
     parser.add_argument("--output", "-o", help="Output file path")

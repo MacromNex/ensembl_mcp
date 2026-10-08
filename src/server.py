@@ -115,7 +115,7 @@ def lookup_gene(
         search_term: Search term for gene search (alternative to gene_id)
         species: Species name (default: homo_sapiens)
         expand: Include transcript and exon details (default: False)
-        format_type: Output format (json, fasta, gff)
+        format_type: Output format; the Ensembl lookup endpoint only supports "json"
         limit: Maximum search results (1-200)
         output_file: Optional path to save results
 
