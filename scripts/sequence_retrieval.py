@@ -58,6 +58,39 @@ CODON_TABLE = {
 # ==============================================================================
 # Core Functions (main logic extracted from use case)
 # ==============================================================================
+def _merge_config(user_config: Optional[Dict[str, Any]],
+                  overrides: Dict[str, Any]) -> Dict[str, Any]:
+    """Merge a user config file (documented nested format) into DEFAULT_CONFIG.
+
+    The shipped configs/*.json use nested sections, e.g.::
+
+        {"api": {"base_url": ..., "timeout": ...},
+         "defaults": {"species": ..., "format": ...},
+         "limits": {"max_...": ...}}
+
+    while DEFAULT_CONFIG is a flat dict. Flatten every nested section one level
+    so those files actually take effect (previously they were silently ignored),
+    then apply explicit kwargs last. A few config keys are aliased to the flat
+    names used by DEFAULT_CONFIG (format -> default_format, consequences /
+    default_filter -> default_consequence_types).
+    """
+    flat: Dict[str, Any] = {}
+    for section in (user_config or {}).values():
+        if isinstance(section, dict):
+            flat.update(section)
+    for key, value in (user_config or {}).items():
+        if not isinstance(value, dict) and not key.startswith("_"):
+            flat[key] = value
+
+    if "format" in flat:
+        flat.setdefault("default_format", flat["format"])
+    if "consequences" in flat:
+        flat.setdefault("default_consequence_types", flat["consequences"])
+    if "default_filter" in flat:
+        flat["default_consequence_types"] = flat["default_filter"]
+
+    return {**DEFAULT_CONFIG, **flat, **overrides}
+
 def run_sequence_retrieval(
     region: Optional[str] = None,
     gene_id: Optional[str] = None,
@@ -102,7 +135,7 @@ def run_sequence_retrieval(
         >>> print(result['metadata']['operation_type'])
     """
     # Setup
-    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
+    config = _merge_config(config, kwargs)
 
     # Determine operation type
     operation_types = [region, gene_id, transcript_id, dna_sequence, batch_file]
