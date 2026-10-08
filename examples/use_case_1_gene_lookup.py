@@ -20,6 +20,37 @@ import requests
 from typing import Dict, Any, Optional
 
 
+# MyGene.info endpoint for symbol search (Ensembl REST has no /search endpoint).
+MYGENE_SEARCH_URL = "https://mygene.info/v3/query"
+MYGENE_SPECIES_MAP = {
+    "homo_sapiens": "9606",
+    "mus_musculus": "10090",
+    "rattus_norvegicus": "10116",
+    "danio_rerio": "7955",
+    "drosophila_melanogaster": "7227",
+    "caenorhabditis_elegans": "6239",
+    "saccharomyces_cerevisiae": "559292",
+}
+
+
+def _extract_ensembl_gene_id(value: Any) -> Optional[str]:
+    """Extract an Ensembl gene ID from a MyGene ``ensembl`` field.
+
+    MyGene returns this as a str, a dict ({"gene": ...}), a list of such
+    dicts (multiple mappings), or None.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        for item in value:
+            gene_id = _extract_ensembl_gene_id(item)
+            if gene_id:
+                return gene_id
+    if isinstance(value, dict):
+        return _extract_ensembl_gene_id(value.get("gene"))
+    return None
+
+
 class EnsemblGeneLookup:
     """Client for looking up gene information from Ensembl REST API."""
 
@@ -90,21 +121,38 @@ class EnsemblGeneLookup:
         Returns:
             Search results as dictionary
         """
-        url = f"{self.base_url}/search"
+        # Ensembl REST has no /search endpoint; use MyGene.info (same source
+        # as scripts/gene_lookup.py). `feature` is kept for CLI compatibility
+        # but MyGene symbol search is gene-oriented.
+        mygene_species = MYGENE_SPECIES_MAP.get(species, species)
         params = {
-            "q": query,
-            "species": species,
-            "feature": feature,
-            "limit": limit
+            "q": f"symbol:{query}*",
+            "species": mygene_species,
+            "fields": "symbol,name,entrezgene,ensembl.gene",
+            "size": min(max(int(limit), 1), 200),
         }
 
         try:
-            response = self.session.get(url, params=params)
+            response = self.session.get(MYGENE_SEARCH_URL, params=params)
             response.raise_for_status()
-            return response.json()
-
+            payload = response.json()
         except requests.exceptions.RequestException as e:
             raise RuntimeError(f"Search error: {str(e)}")
+
+        results = []
+        for hit in payload.get("hits", []):
+            ensembl_gene_id = _extract_ensembl_gene_id(hit.get("ensembl"))
+            primary_id = ensembl_gene_id or hit.get("entrezgene") or hit.get("_id")
+            results.append({
+                "id": primary_id,
+                "symbol": hit.get("symbol"),
+                "name": hit.get("name"),
+                "ensembl_gene_id": ensembl_gene_id,
+                "entrezgene": hit.get("entrezgene"),
+                "source": "mygene.info",
+            })
+
+        return {"results": results, "total_found": len(results), "source": "mygene.info"}
 
 
 def main():
