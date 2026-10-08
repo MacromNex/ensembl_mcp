@@ -39,7 +39,7 @@ class EnsemblVariantAnnotation:
         Args:
             region: Genomic region (chr:start-end)
             species: Species name (default: homo_sapiens)
-            format_type: Output format (json, vcf)
+            format_type: Output format; the Ensembl /variation endpoint only supports 'json'
             consequence_types: Filter by consequence types
 
         Returns:
@@ -302,8 +302,8 @@ Examples:
     # Options
     parser.add_argument("--species", default="homo_sapiens",
                        help="Species name (default: homo_sapiens)")
-    parser.add_argument("--format", choices=["json", "vcf"],
-                       default="json", help="Output format")
+    parser.add_argument("--format", choices=["json"], default="json",
+                       help="Output format (Ensembl /variation supports json only)")
     parser.add_argument("--consequences", action="store_true",
                        help="Predict variant consequences (with --variants)")
     parser.add_argument("--filter-consequence",
