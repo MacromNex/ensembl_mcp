@@ -82,9 +82,13 @@ class EnsemblGeneLookup:
                 "endpoint (json only): /lookup returns gene metadata, not sequences"
             )
 
-        # Build URL and parameters
-        url = f"{self.base_url}/lookup/id/{gene_id}"
-        params = {"species": species}
+        # /lookup/id takes a stable ID; symbols need /lookup/symbol/:species/:symbol
+        if gene_id.upper().startswith("ENS"):
+            url = f"{self.base_url}/lookup/id/{gene_id}"
+            params = {"species": species}
+        else:
+            url = f"{self.base_url}/lookup/symbol/{species}/{gene_id}"
+            params = {}
 
         if expand:
             params["expand"] = "1"
