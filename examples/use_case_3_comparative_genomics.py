@@ -26,8 +26,9 @@ class EnsemblComparativeGenomics:
     def __init__(self):
         self.base_url = "https://rest.ensembl.org"
         self.session = requests.Session()
+        # NB: do not preset Content-Type here; it would override the
+        # per-request `content-type` param (needed for phyloxml trees).
         self.session.headers.update({
-            'Content-Type': 'application/json',
             'User-Agent': 'Ensembl-MCP-Client/1.0.0'
         })
 
@@ -113,15 +114,22 @@ class EnsemblComparativeGenomics:
         Args:
             gene_id: Ensembl gene ID
             species: Species name (default: homo_sapiens)
-            format_type: Tree format (json, newick, phyloxml)
+            format_type: Tree format; the Ensembl gene-tree endpoint supports 'json' and 'phyloxml'
             clusterset_id: Specific clusterset ID (optional)
 
         Returns:
             Gene tree data as dictionary
         """
         # /genetree/id expects a gene-tree ID (ENSGT...); for a gene id use the member endpoint
+        content_types = {"json": "application/json", "phyloxml": "text/x-phyloxml"}
+        if format_type not in content_types:
+            raise ValueError(
+                f"format_type '{format_type}' is not supported by the Ensembl "
+                "gene-tree endpoint (json, phyloxml)"
+            )
+
         url = f"{self.base_url}/genetree/member/id/{species}/{gene_id}"
-        params = {"content-type": "application/json"}
+        params = {"content-type": content_types[format_type]}
 
         if clusterset_id:
             params["clusterset_id"] = clusterset_id
@@ -327,8 +335,8 @@ Examples:
     parser.add_argument("--species", default="homo_sapiens",
                        help="Source species name (default: homo_sapiens)")
     parser.add_argument("--target-species", help="Target species for homolog search")
-    parser.add_argument("--format", choices=["json", "newick", "phyloxml"],
-                       default="json", help="Output format for trees")
+    parser.add_argument("--format", choices=["json", "phyloxml"], default="json",
+                       help="Output format for trees (Ensembl gene trees: json, phyloxml)")
     parser.add_argument("--output", help="Output file path")
     parser.add_argument("--verbose", "-v", action="store_true",
                        help="Verbose output")
