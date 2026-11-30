@@ -1,0 +1,27 @@
+{
+  "mcp_name": "ensembl_mcp",
+  "image": "ensembl_mcp:latest",
+  "image_size": "994MB",
+  "gpu": false,
+  "docker_args": [],
+  "docker_volumes": [],
+  "weights_baked": [],
+  "smoke_test": {
+    "initialize": "pass",
+    "tools_list": 10,
+    "sync_call": {
+      "tool": "lookup_gene",
+      "result": "pass",
+      "evidence": "{\"seq_region_name\": \"17\", \"start\": 43044292, \"end\": 43170245, \"assembly_name\": \"GRCh38\", \"display_name\": \"BRCA1\", \"id\": \"ENSG00000012048\"}"
+    },
+    "async_job": {
+      "tool": "submit_batch_analysis",
+      "result": "pass"
+    }
+  },
+  "known_issues": [
+    "lookup_gene with a gene symbol (gene_id='BRCA1', as the docstring suggests) fails: 'API error: 400 - ID BRCA1 not found' (uses lookup/id, not lookup/symbol). Ensembl IDs work.",
+    "Batch job outputs land in /app/jobs/<id>/ inside the container unless output_dir is under the mounted directory."
+  ],
+  "status": "success"
+}
